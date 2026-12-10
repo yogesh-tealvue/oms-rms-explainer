@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMS / RMS Architecture Explainer — NSE/BSE Cash & F&O</title>
+<style>
+:root{
+  --bg:#0b0f17; --bg2:#111725; --card:#151c2c; --card2:#1b2437; --line:#26314a; --text:#e6ebf5; --muted:#9aa7c0; --dim:#6b7893;
+  --colo:#f5a524; --broker:#4f8cff; --core:#22c1a5; --exch:#9aa7c0; --down:#a77bf3;
+  --c-throughput:#ff8a3d; --c-latency:#ff4d6d; --c-state:#b388ff; --c-reg:#3fa9ff; --c-dr:#34d399;
+  --radius:12px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5}
+a{color:#8fb6ff}
+header{padding:20px 24px 8px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1524,#0b0f17)}
+header h1{margin:0 0 4px;font-size:22px;font-weight:650;letter-spacing:.2px}
+header p{margin:0;color:var(--muted);font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,15,23,.96);z-index:20}
+nav button{background:transparent;border:1px solid var(--line);color:var(--muted);padding:7px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+nav button.active{background:var(--card2);color:var(--text);border-color:#3a4a6c}
+nav button:hover{color:var(--text)}
+main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
+section.tab{display:none}
+section.tab.active{display:block}
+h2{font-size:19px;margin:6px 0 10px}
+h3{font-size:16px;margin:16px 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;user-select:none}
+.chip .dot{width:10px;height:10px;border-radius:50%}
+.chip.on{border-color:#5b6b8f;background:var(--card2);box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}
+.chip.off{opacity:.55}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--muted);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.active{background:var(--card2);color:var(--text)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}}
+.diagram-wrap{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:8px;overflow-x:auto}
+svg#arch{width:100%;min-width:820px;height:auto;display:block}
+.node rect.box{fill:var(--card);stroke-width:1.6;rx:10;cursor:pointer;transition:opacity .2s, filter .2s}
+.node text{fill:var(--text);font-size:12.5px;font-family:var(--font);pointer-events:none}
+.node text.sub{fill:var(--muted);font-size:10.5px}
+.node:hover rect.box{filter:brightness(1.35)}
+.node.sel rect.box{stroke-width:3;filter:brightness(1.4)}
+.node.dim{opacity:.18}
+.node.hl rect.box{stroke-width:3;filter:drop-shadow(0 0 8px rgba(255,255,255,.35))}
+.edge{fill:none;stroke:#3a4763;stroke-width:1.6;transition:opacity .2s}
+.edge.dim{opacity:.1}
+.edge.hl{stroke:#e6ebf5;stroke-width:2.6}
+.edge.cat{stroke-width:2.6}
+.edgelabel{fill:var(--dim);font-size:10px;font-family:var(--font)}
+.badge circle{stroke:#0b0f17;stroke-width:1.5}
+.badge text{fill:#0b0f17;font-size:9px;font-weight:700;font-family:var(--font);text-anchor:middle}
+.zone{fill:none;stroke-dasharray:5 5;stroke-width:1.2;rx:14}
+.zonelabel{font-size:11px;font-family:var(--font);font-weight:600;letter-spacing:.5px}
+.panel{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+.panel h3{margin-top:0;font-size:18px}
+.panel .tier{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin-right:6px}
+.panel dl{margin:0}
+.panel dt{font-weight:600;margin-top:12px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.panel dd{margin:4px 0 0}
+.panel ul{margin:4px 0 0;padding-left:18px}
+.panel li{margin:2px 0}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--card2);margin:2px 4px 2px 0}
+.tag i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.stackpick{background:var(--card2);border-radius:8px;padding:8px 10px;margin-top:6px}
+.stackpick b{display:block}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.walk{margin-top:12px}
+.walk .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:var(--card2);border:1px solid #33425f;color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}
+.btn:hover{filter:brightness(1.2)}
+.btn.primary{background:#2a4f9c;border-color:#3d66bd}
+.btn:disabled{opacity:.4;cursor:default}
+.stepcard{margin-top:10px}
+.stepcard .num{color:var(--muted);font-size:13px}
+.stepcard h4{margin:2px 0 6px;font-size:16px}
+.budgets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+@media (max-width:700px){.budgets{grid-template-columns:1fr}}
+.budget{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg2)}
+.budget.active{border-color:#5b6b8f;background:var(--card2)}
+.budget .k{font-size:12px;color:var(--muted)}
+.budget .v{font-family:var(--mono);font-size:14px}
+.progress{display:flex;gap:4px;margin-top:10px}
+.progress span{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.progress span.done{background:#4f8cff}
+.gauge{height:14px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:6px;position:relative}
+.gauge .fill{height:100%;transition:width .5s, background .5s}
+.gauge .mark{position:absolute;top:-2px;bottom:-2px;width:1px;background:#e6ebf5;opacity:.5}
+.callout{border-left:3px solid #4f8cff;background:var(--card);padding:12px 14px;border-radius:8px;margin:10px 0}
+.callout.warn{border-left-color:var(--colo)}
+.verify{color:var(--colo);font-weight:600;font-size:12px;border:1px solid rgba(245,165,36,.5);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.calc label{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+.calc input{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 9px;font:inherit;font-family:var(--mono)}
+.calc input[type=range]{padding:0}
+.out{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.out .card .v{font-family:var(--mono);font-size:20px}
+.out .card .k{font-size:12px;color:var(--muted)}
+.ok{color:#34d399}.warnc{color:#f5a524}.bad{color:#ff4d6d}
+.phases{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media (max-width:1100px){.phases{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.phases{grid-template-columns:1fr}}
+.phase{cursor:pointer;border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:var(--card);position:relative}
+.phase.active{border-color:#4f8cff;background:var(--card2)}
+.phase .p{font-size:12px;color:var(--muted)}
+.phase h4{margin:2px 0 6px;font-size:15px}
+.phase .bar{height:4px;border-radius:2px;margin-top:8px}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;font-weight:600}
+.pill.now{background:rgba(255,77,109,.15);color:#ff8fa3}
+.pill.defer{background:rgba(52,211,153,.15);color:#6ee7b7}
+.cmp-col h3{margin-top:0}
+.cmp-col ul{padding-left:18px;margin:6px 0}
+.legend-tier{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend-tier span{display:inline-flex;align-items:center;gap:6px}
+.legend-tier i{width:14px;height:10px;border-radius:3px;border:2px solid;display:inline-block}
+.token{pointer-events:none}
+footer{color:var(--dim);font-size:12.5px;padding:20px 24px;border-top:1px solid var(--line)}
+code{font-family:var(--mono);font-size:.92em;background:var(--card2);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>OMS / RMS architecture explainer</h1>
+  <p>NSE &amp; BSE cash + F&amp;O · retail, institutional, prop and algo/HFT on one platform · sized for 100k+ orders/sec (designed for 200k). Companion to the design Page, draft v0.1, 10 Dec 2026.</p>
+</header>
+<nav id="tabs">
+  <button data-tab="arch" class="active">1 · Architecture</button>
+  <button data-tab="walk">2 · Follow an order / RMS event</button>
+  <button data-tab="cmp">3 · OMS vs RMS</button>
+  <button data-tab="tp">4 · Throughput 100k+/s</button>
+  <button data-tab="stack">5 · Tech stack</button>
+  <button data-tab="plan">6 · Start small or plan once?</button>
+</nav>
+<main>
+
+<!-- ARCHITECTURE + WALKTHROUGH share the diagram -->
+<section class="tab active" id="tab-arch-walk">
+  <div id="arch-intro">
+    <h2>Click any component</h2>
+    <p class="muted small" style="margin-top:0">Badges show where the design needs special focus. Toggle a focus area to highlight its components and links, or pick a tier to see which path a component lives on.</p>
+  </div>
+  <div id="walk-intro" style="display:none">
+    <h2>Follow an order, or an RMS event</h2>
+    <p class="muted small" style="margin-top:0">Step through with Next/Prev or press Play. Choose the tier to see its path and latency budget per hop. Budgets are design targets (p99, inside our systems), not exchange-published numbers.</p>
+  </div>
+  <div class="toolbar" id="filters"></div>
+  <div class="toolbar">
+    <span class="muted small">Tier:</span>
+    <div class="seg" id="tierSeg">
+      <button data-tier="all" class="active">All</button>
+      <button data-tier="colo">Co-lo HFT fast path</button>
+      <button data-tier="broker">Retail / institutional path</button>
+    </div>
+    <div class="legend-tier">
+      <span><i style="border-color:var(--colo)"></i>Co-lo fast path</span>
+      <span><i style="border-color:var(--broker)"></i>Broker path (retail / institutional)</span>
+      <span><i style="border-color:var(--core)"></i>Shared core</span>
+      <span><i style="border-color:var(--exch)"></i>Exchange / external</span>
+      <span><i style="border-color:var(--down)"></i>Downstream (async)</span>
+    </div>
+  </div>
+  <div class="layout">
+    <div>
+      <div class="diagram-wrap"><svg id="arch" viewBox="0 0 1180 720" role="img" aria-label="OMS and RMS architecture diagram"></svg></div>
+      <div class="walk card" id="walkBox" style="display:none">
+        <div class="controls">
+          <div class="seg" id="walkMode">
+            <button data-mode="order" class="active">Order lifecycle</button>
+            <button data-mode="rms">RMS: MTM breach → square-off / kill</button>
+          </div>
+          <div class="seg" id="walkTier">
+            <button data-wt="retail" class="active">Retail</button>
+            <button data-wt="inst">Institutional (FIX)</button>
+            <button data-wt="colo">Co-lo HFT</button>
+          </div>
+        </div>
+        <div class="controls" style="margin-top:10px">
+          <button class="btn" id="prevBtn">◀ Prev</button>
+          <button class="btn primary" id="playBtn">▶ Play</button>
+          <button class="btn" id="nextBtn">Next ▶</button>
+          <button class="btn" id="resetBtn">Reset</button>
+          <span class="muted small" id="stepCount"></span>
+        </div>
+        <div class="progress" id="progress"></div>
+        <div class="stepcard" id="stepCard"></div>
+      </div>
+    </div>
+    <aside class="card panel" id="panel"></aside>
+  </div>
+</section>
+
+<section class="tab" id="tab-cmp">
+  <h2>Who does what</h2>
+  <div class="toolbar">
+    <div class="seg" id="cmpSeg">
+      <button data-c="omsrms" class="active">OMS vs RMS</button>
+      <button data-c="phase">Pre-trade vs at-trade vs post-trade risk</button>
+      <button data-c="lines">Checks by business line</button>
+    </div>
+  </div>
+  <div id="cmpBody"></div>
+</section>
+
+<section class="tab" id="tab-tp">
+  <h2>How 100k+ orders/sec is reached</h2>
+  <div class="callout">The trick is not one fast server: it is <b>no shared mutable state on the hot path</b>. Every account's risk lives on exactly one thread, every event is journaled once in order, and the few truly global limits are pre-split into budgets.</div>
+  <div class="grid3" id="tpCards"></div>
+  <h3>Capacity calculator</h3>
+  <p class="muted small" style="margin-top:0">Change the inputs to see per-shard load, headroom and journal size. Defaults match the design (200k/s design point, 16 shards). Per-shard capacity and per-session exchange limits are assumptions you should replace with your own benchmark and your NSE/BSE subscription.</p>
+  <div class="grid2 calc">
+    <div class="card">
+      <label>Peak orders/sec (entering the platform) <span id="v_ops" class="muted"></span><input id="in_ops" type="range" min="10000" max="400000" step="5000" value="200000"></label>
+      <label>Number of risk shards <span id="v_shards" class="muted"></span><input id="in_shards" type="range" min="1" max="64" step="1" value="16"></label>
+      <label>Per-shard capacity (orders/sec, from your benchmark) <input id="in_cap" type="number" min="1000" step="1000" value="40000"></label>
+      <label>Hot-shard skew (busiest shard ÷ average; big clients and algos cluster) <span id="v_skew" class="muted"></span><input id="in_skew" type="range" min="1" max="6" step="0.1" value="2"></label>
+      <label>Journal events per order (ack, modify, cancel, fills) <input id="in_epo" type="number" min="1" step="0.5" value="3"></label>
+      <label>Bytes per journal event <input id="in_bytes" type="number" min="32" step="32" value="256"></label>
+      <label>Orders/sec allowed per exchange session <span class="verify">to verify</span> (depends on your NSE/BSE subscription) <input id="in_sess" type="number" min="1" step="10" value="1000"></label>
+    </div>
+    <div>
+      <div class="out" id="calcOut"></div>
+      <div class="card" style="margin-top:10px">
+        <div class="k muted small">Busiest shard utilisation</div>
+        <div class="gauge"><div class="fill" id="utilFill"></div><div class="mark" style="left:50%"></div><div class="mark" style="left:70%"></div></div>
+        <div class="small muted" style="margin-top:6px" id="utilNote"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tab" id="tab-stack">
+  <h2>Suggested tech stack, per component</h2>
+  <p class="muted small" style="margin-top:0">Rule of thumb: the closer a component is to the exchange wire, the more you pay for determinism (C++/Rust, kernel bypass). Everything off the hot path optimises for developer speed and operability.</p>
+  <div class="toolbar"><div class="seg" id="stackSeg">
+    <button data-s="all" class="active">All</button><button data-s="colo">Co-lo</button><button data-s="broker">Broker path</button><button data-s="core">Shared core</button><button data-s="down">Downstream</button>
+  </div></div>
+  <div class="tablewrap"><table id="stackTable"></table></div>
+</section>
+
+<section class="tab" id="tab-plan">
+  <h2>Start small and scale, or plan once and execute?</h2>
+  <div class="callout"><b>Both, in different places.</b> Plan the irreversible foundations once, because they are expensive or impossible to change after orders flow: the event journal as source of truth, the sharding key, the risk-check interface, the limit hierarchy, the contract master and idempotent order IDs. Then start small on scope (one exchange and segment, one tier) and scale the rest when volume, products or clients demand it.</div>
+  <h3>Phased roadmap <span class="muted small">(click a phase)</span></h3>
+  <div class="phases" id="phases"></div>
+  <div class="card" id="phaseDetail" style="margin-top:10px"></div>
+  <h3>Decide now vs defer</h3>
+  <div class="toolbar"><div class="seg" id="decSeg"><button data-d="all" class="active">All</button><button data-d="now">Decide now</button><button data-d="defer">Defer</button></div></div>
+  <div class="tablewrap"><table id="decTable"></table></div>
+</section>
+
+</main>
+<footer>
+  Regulatory values follow the design Page and its sources (SEBI circulars of Oct 2024, Feb 2025, May 2025, Sep 2025, Feb 2026; NSE/BSE circulars and FAQs). Items marked <span class="verify">to verify</span> must be confirmed against the latest circulars and your membership before build. Latency and capacity figures are design targets, not measurements.
+</footer>
+
+<script>
+(function(){
+"use strict";
+var CATS = [
+  {id:"throughput", label:"Throughput hot spot", short:"T", color:"#ff8a3d"},
+  {id:"latency", label:"Latency-critical", short:"L", color:"#ff4d6d"},
+  {id:"state", label:"Consistency / state", short:"S", color:"#b388ff"},
+  {id:"reg", label:"Regulatory / compliance", short:"R", color:"#3fa9ff"},
+  {id:"dr", label:"Availability / DR", short:"D", color:"#34d399"}
+];
+var CATMAP = {}; CATS.forEach(function(c){CATMAP[c.id]=c;});
+var TIERS = {
+  colo:{label:"Co-lo HFT fast path", color:"#f5a524"},
+  broker:{label:"Retail / institutional path", color:"#4f8cff"},
+  core:{label:"Shared core (both paths)", color:"#22c1a5"},
+  exch:{label:"Exchange / external", color:"#9aa7c0"},
+  down:{label:"Downstream, asynchronous", color:"#a77bf3"}
+};
+var W=168,H=54;
+var C = [
+ {id:"retailApp",x:20,y:40,label:"Retail web / mobile",sub:"clients",tier:"broker",tags:[],
+  what:"Web, Android and iOS trading apps for retail clients.",
+  why:"Generates the biggest bursts (09:15 open, expiry afternoons, news). Their experience is judged on ack time and on never being wrongly rejected.",
+  concerns:["Burst traffic at the open: queue and shed load at the edge, never inside the core","Conflated market data and MTM (around 100 ms) instead of every tick","Clear rejection reasons (margin, band, freeze qty) for support load"],
+  stack:[{p:"Native apps + a typed SDK over WebSocket",w:"One long-lived socket per user for orders, order updates and quotes; fewer TLS handshakes in a burst."}],
+  alts:"React Native / Flutter for faster delivery; pure REST polling is simpler but multiplies load."},
+ {id:"apiAlgo",x:20,y:130,label:"Retail API algos",sub:"vendors / clients",tier:"broker",tags:["reg","throughput"],
+  what:"Retail clients and third-party algo providers trading through the broker's API.",
+  why:"SEBI's retail algo framework (4 Feb 2025, full compliance from 1 Apr 2026) makes the broker the principal: you must authenticate, tag and rate-limit this flow.",
+  concerns:["OAuth + 2FA, static-IP whitelisting, unique vendor API keys","Algo ID on every order: generic ID up to the threshold, exchange-registered ID above it","Reject above 10 orders/sec per client per exchange per segment unless the strategy is registered"],
+  stack:[{p:"API gateway (Envoy or Go service) + token-bucket meter per client/exchange/segment",w:"Metering must be exact per calendar second and cheap; a local in-memory bucket in the gateway shard does it without a network hop."}],
+  alts:"Commercial API management (Kong, Apigee) adds latency and cost but brings a developer portal."},
+ {id:"inst",x:20,y:220,label:"Institutions / DMA",sub:"FIX clients",tier:"broker",tags:[],
+  what:"Mutual funds, FPIs, insurers and DMA clients sending orders from their own OMS/EMS.",
+  why:"Large parent orders, care orders and algos (VWAP, TWAP). They need drop copies and allocations, and sometimes custodial (CP code) margin confirmation.",
+  concerns:["Per-session throttles and credit limits","Allocations and CP code handling post-trade","Drop copy back to the client"],
+  stack:[{p:"FIX 4.2/4.4 sessions",w:"Industry standard for buy-side connectivity."}],alts:"Proprietary binary APIs for the largest clients."},
+ {id:"prop",x:20,y:500,label:"Prop / HFT strategies",sub:"in co-lo racks",tier:"colo",tags:["latency"],
+  what:"The firm's own strategies (market making, arbitrage, stat-arb) running on servers inside the NSE/BSE co-location facilities.",
+  why:"They compete on microseconds. Any shared component they wait on becomes their bottleneck and a risk to the whole firm.",
+  concerns:["Strategy, risk and gateway on the same box, pinned cores","Every strategy must carry an approved algo ID and pass firm risk","Loop and runaway detection, OTR budget per algo ID"],
+  stack:[{p:"C++20 or Rust, busy-spin, pinned isolated cores",w:"Deterministic latency; no garbage collector pauses."}],alts:"FPGA for the most latency-sensitive strategies."},
+ {id:"retailGw",x:215,y:85,label:"Retail gateway",sub:"REST / WebSocket",tier:"broker",tags:["throughput","reg"],
+  what:"Terminates client connections: authentication, session, request validation, rate limiting, and converting JSON into the internal binary order message.",
+  why:"First line of defence against bursts and abuse. It is where SEBI's API security and the 10 orders/sec retail algo threshold are enforced.",
+  concerns:["Horizontal scale; stateless except for sessions","Back-pressure: shed or queue at the edge with clear errors","Idempotency keys from the client so retries never double-place"],
+  stack:[{p:"Go or Java (Netty) gateways, Redis for sessions",w:"Great at many concurrent sockets; easy to hire for; latency budget here is hundreds of microseconds, not nanoseconds."}],
+  alts:"Node.js is fine for WebSocket fan-out but weaker under CPU-heavy JSON at peak."},
+ {id:"fixGw",x:215,y:220,label:"FIX gateway",sub:"institutional / DMA",tier:"broker",tags:["latency","reg"],
+  what:"FIX session layer: logon, sequence numbers, resend, mapping FIX tags to internal orders and execution reports back.",
+  why:"Institutions judge you on reliability of sessions and drop copies; resend/gap handling bugs are a classic incident source.",
+  concerns:["Session-level throttles and kill per session","Persisted sequence numbers for recovery","10-20 µs decode target"],
+  stack:[{p:"QuickFIX/J tuned, or an in-house engine on Agrona",w:"QuickFIX/J is free and known; an in-house engine gives lower latency once volume justifies it."}],
+  alts:"OnixS or Chronicle FIX (commercial): faster to certify and lower latency, licence cost."},
+ {id:"llGw",x:215,y:500,label:"Low-latency gateway",sub:"binary, shared memory",tier:"colo",tags:["latency","throughput"],
+  what:"Receives orders from co-located strategies over shared memory or kernel-bypass networking in a compact binary format.",
+  why:"Strips everything non-essential from the path: no JSON, no TCP stack copies, no allocation.",
+  concerns:["SBE / fixed-layout messages","Single-producer rings per strategy","Sub-microsecond handoff"],
+  stack:[{p:"Aeron IPC or custom SPSC ring buffers + SBE",w:"Lock-free, zero-copy, well understood in HFT."}],alts:"Strategy links the risk library directly (in-process) for the absolute minimum latency."},
+ {id:"retailOms",x:410,y:85,label:"Retail OMS tier",sub:"product rules, baskets",tier:"broker",tags:["throughput"],
+  what:"Order management for retail: CNC/MIS/NRML products, AMO queue, GTT and bracket orders, baskets, freeze-quantity slicing, modify/cancel.",
+  why:"Holds the business logic that changes most often. Keeping it outside the risk shards keeps the core small and stable.",
+  concerns:["Stateless handlers; state lives in shards and the journal","Freeze-quantity auto-slicing of large F&O orders","GTT/trigger engine watching prices for millions of pending orders"],
+  stack:[{p:"Java 21 (low-GC style) services",w:"Rich domain logic, fast iteration, latency budget of a few hundred µs is easy in Java."}],
+  alts:"Kotlin or Go; Rust if you want one language everywhere (slower to build)."},
+ {id:"ref",x:605,y:40,label:"Reference data",sub:"contract master, risk files",tier:"core",tags:["state","reg"],
+  what:"Contract master (tokens, lot size, tick size, expiry, strikes), freeze quantities, price bands and operating ranges, SPAN risk arrays (.spn), VaR/ELM files, ban list, collateral haircuts.",
+  why:"Every check reads it. Wrong lot size or band = rejected or, worse, wrongly accepted orders. It also drives intraday changes (ban list, band flex).",
+  concerns:["Versioned, immutable tables published to every shard before open","Intraday hot-swap without pausing the hot path","Freeze quantities and lot sizes loaded from exchange files daily, never hard-coded (to verify each cycle)"],
+  stack:[{p:"Postgres as master + loaders; binary snapshot pushed to shards over Aeron",w:"Postgres for audit and maker-checker; shards read flat arrays in memory for nanosecond lookups."}],
+  alts:"Vendor reference-data feeds; still needs your own validation."},
+ {id:"seq",x:410,y:220,label:"Sequencer & router",sub:"total order per shard",tier:"core",tags:["throughput","state","latency"],
+  what:"Gives every inbound command a sequence number, picks the risk shard by account (UCC), and the route by exchange and segment.",
+  why:"Deterministic ordering is what makes replay, hot standby and audit exact. It is the throughput funnel of the broker path.",
+  concerns:["One sequencer per shard group, never one global","Idempotent order IDs (client key + sequence) so retries are safe","NSE/BSE smart routing for cash"],
+  stack:[{p:"Aeron Cluster (Raft) or Disruptor + replicated journal, Java or C++",w:"Gives ordering, replication and leader failover as one proven package."}],
+  alts:"Chronicle Queue (simpler, single host); Kafka is too slow for this hop."},
+ {id:"journal",x:410,y:350,label:"Event journal",sub:"source of truth",tier:"core",tags:["state","dr","throughput"],
+  what:"Append-only, replicated log of every command and event (new, modify, cancel, ack, reject, fill, limit change, kill).",
+  why:"State is a projection of this log. Recovery, standby, DR, audit and analytics all come from it. This is the decision that is hardest to retrofit.",
+  concerns:["Synchronous ack from the hot standby (RPO 0 in-site)","Async replication to the DR site (target seconds; CSCRF RPO 15 min, applicability to verify)","About 150 MB/s at the 200k/s design point; snapshots for fast replay"],
+  stack:[{p:"Aeron Archive / Cluster log on NVMe",w:"Sequential writes, replication and replay built in."}],
+  alts:"Chronicle Queue; a custom mmap log. Not Kafka on the hot path (ms latency, broker hops)."},
+ {id:"rms",x:605,y:220,label:"Pre-trade RMS shards",sub:"single-writer per account",tier:"core",tags:["latency","throughput","state","reg"],
+  what:"Runs every pre-trade check for orders in its accounts: contract, lot, freeze qty, price band, order value, margin reserve, position limits, OPS/OTR budget, algo ID, self-trade, MTM loss limits.",
+  why:"Heart of the RMS. One thread owns each account's state, so checks need no locks and give the same result on replay.",
+  concerns:["Shard key = account (UCC): client-level margin is the regulatory unit","Cross-account limits as budgets, never synchronous global calls","Hot shards from a few very active clients (watch skew)"],
+  stack:[{p:"Java low-GC (Agrona, off-heap) or Rust",w:"5-20 µs per check is easy; Java lets one team own broker logic. Choose Rust/C++ if you want to share code with the co-lo tier."}],
+  alts:"C++ throughout; FPGA only for the co-lo subset."},
+ {id:"coloRisk",x:410,y:500,label:"Co-lo risk shard",sub:"inline, < 1 µs",tier:"colo",tags:["latency","reg","state"],
+  what:"Same rules as the main RMS, compiled into a library in the co-lo process: price band, qty, value, position, OTR, loop detection, kill.",
+  why:"HFT cannot wait for a network hop to central risk, but the firm must still enforce exchange-mandated algo checks.",
+  concerns:["Uses a budget slice of firm limits, topped up by the aggregator","Journals asynchronously to local NVMe + replica","Fails closed: if the budget expires or link to core drops, stop quoting"],
+  stack:[{p:"C++20 or Rust library, kernel bypass (ef_vi/Onload or DPDK)",w:"Sub-microsecond checks; no allocation; hardware timestamps."}],
+  alts:"FPGA pre-trade risk appliance (fastest, hardest to change)."},
+ {id:"console",x:215,y:350,label:"Risk console & kill",sub:"ops, maker-checker",tier:"core",tags:["reg","dr"],
+  what:"Screens for the risk team: limits, live exposure, margin calls, square-off queue, kill switches at firm, segment, algo, dealer and client level.",
+  why:"Humans must be able to stop everything in one click, and every limit change must be approved and audited.",
+  concerns:["Limit changes are commands on the journal (maker-checker)","Kill = block new + mass cancel + exchange-side kill where offered","Works even when the main UI tier is down"],
+  stack:[{p:"React web app over a read model (WebSocket), commands via the sequencer",w:"Reads never touch the hot path; writes are ordinary sequenced commands."}],alts:"Thick desktop client for the risk desk."},
+ {id:"exgw",x:800,y:300,label:"Exchange gateways",sub:"NSE NNF · BSE ETI",tier:"core",tags:["latency","throughput","reg","dr"],
+  what:"Protocol adapters per exchange and segment: NSE Trimmed NNF protocol (binary over TCP, TLS 1.3, gateway router then secure box registration then sign-on), BSE ETI (binary; connection gateway assigns primary/secondary trading gateways).",
+  why:"Exchange throughput is capped per session (trader ID / user), so 100k+/s needs a pool of sessions and a throttle per session.",
+  concerns:["Session pool sized to subscribed message rates (to verify with NSE/BSE)","No business logic: all risk runs before this","Reconnect, resend and order-state reconciliation after a drop","Exchange conformance testing for every version"],
+  stack:[{p:"C++ or Rust for co-lo sessions; Java acceptable for broker sessions",w:"Encoding is simple; determinism and reconnect handling matter most."}],
+  alts:"Exchange-empanelled vendor gateways (faster to certify, less control)."},
+ {id:"nse",x:995,y:200,label:"NSE",sub:"CM · F&O",tier:"exch",tags:["reg"],
+  what:"National Stock Exchange: cash (CM) and F&O segments, NSE Clearing for margin files.",
+  why:"Source of acks, trades, price bands, operating ranges, freeze quantities and SPAN parameters.",
+  concerns:["F&O pre-open session 09:00-09:15 for current-month futures (from 8 Dec 2025)","Intraday index FutEq snapshots (at least 4, one between 14:45 and 15:30)","OTR penalties"],
+  stack:[{p:"Trimmed NNF protocol (CM v6.8, F&O v9.46); TBT multicast in co-lo",w:"Mandated by the exchange."}],alts:"—"},
+ {id:"bse",x:995,y:330,label:"BSE",sub:"cash · derivatives",tier:"exch",tags:["reg"],
+  what:"Bombay Stock Exchange: cash and derivatives (SENSEX/BANKEX options).",
+  why:"Second venue for cash routing and SENSEX derivatives.",
+  concerns:["ETI sessions via connection gateway","EOBI market data only inside BSE co-location"],
+  stack:[{p:"ETI (binary, session-oriented TCP); EOBI / market data feeds",w:"Mandated by the exchange."}],alts:"—"},
+ {id:"md",x:995,y:460,label:"Market data",sub:"TBT · EOBI · snapshots",tier:"core",tags:["throughput","latency"],
+  what:"Normalises NSE TBT (tick-by-tick) multicast and BSE EOBI, builds order books and LTPs, and fans out conflated snapshots to retail.",
+  why:"Feeds MTM, LTP-based checks (fat finger, OTR exemption bands) and strategies. Tick volumes on expiry days are the largest message rates in the system.",
+  concerns:["Gap detection and recovery on multicast","Conflation for retail, raw for co-lo","Feed handler on dedicated cores"],
+  stack:[{p:"C++/Rust feed handlers with kernel bypass; FPGA decode optional",w:"Highest message rates in the platform."}],alts:"Vendor feed handlers."},
+ {id:"dropcopy",x:800,y:460,label:"Drop copy / trade feed",sub:"independent fills",tier:"core",tags:["state","reg"],
+  what:"A second, independent copy of executions from the exchanges (drop-copy sessions, trade confirmation files).",
+  why:"Catches lost acks or fills. Reconciliation against the journal must flag any gap within seconds.",
+  concerns:["Reconcile by exchange order and trade number","Apply unknown fills and alert","EOD match with clearing files"],
+  stack:[{p:"Java service + reconciliation rules",w:"Correctness over speed; seconds are fine."}],alts:"Vendor reconciliation tools."},
+ {id:"posm",x:605,y:400,label:"Position & margin engine",sub:"MTM · SPAN · peak",tier:"core",tags:["state","reg","throughput"],
+  what:"Real-time positions, MTM, SPAN + exposure margin for F&O, VaR + ELM (min 20%) for cash, premium blocking for option buys, peak-margin tracking, FutEq delta for index limits.",
+  why:"Decides whether the next order is allowed and when to square off. Peak margin shortfalls attract penalties.",
+  concerns:["Runs inside the same shard as the account's RMS state","Incremental per fill; full SPAN recompute on new risk arrays (16 scenarios)","Extra 2% ELM for short index options on expiry day","No calendar-spread benefit for index futures on expiry day (from 1 Feb 2025)"],
+  stack:[{p:"Same language as the RMS shards; vectorised SPAN scenarios",w:"Avoids a network hop between margin and risk."}],
+  alts:"Vendor SPAN library (faster start, black box)."},
+ {id:"kafka",x:215,y:640,label:"Downstream bus",sub:"Kafka / Redpanda",tier:"down",tags:["throughput","dr"],
+  what:"Durable fan-out of the journal to everything that is not on the order path.",
+  why:"Decouples slow consumers from the hot path. Lag here never slows orders.",
+  concerns:["Partition by account to keep order","Retention sized for replay of a full day","Never put Kafka on the order path"],
+  stack:[{p:"Kafka or Redpanda",w:"Mature ecosystem, connectors to databases and analytics."}],alts:"Pulsar; NATS JetStream."},
+ {id:"surv",x:410,y:640,label:"Surveillance",sub:"OTR, spoofing, wash",tier:"down",tags:["reg"],
+  what:"Near-real-time detection: OTR by algo ID, spoofing and layering, wash and self trades, unusual concentration.",
+  why:"Exchanges penalise high OTR and expect brokers to monitor client behaviour.",
+  concerns:["OTR exemptions: options within ±40% of LTP or ±₹20 (whichever higher); ±0.75% for cash and futures (Feb 2026 revision)","Alert workflow and case management"],
+  stack:[{p:"Flink or Kafka Streams + ClickHouse",w:"Windowed analytics on streams; fast ad hoc queries."}],alts:"Commercial surveillance suites."},
+ {id:"bo",x:605,y:640,label:"Back office & clearing",sub:"CC, depository, banks",tier:"down",tags:["reg","state"],
+  what:"Contract notes, obligations, client collateral ledger, client-level collateral and funds reporting, upstreaming of client funds, peak and EOD margin reporting.",
+  why:"Regulatory reporting and money movement; mistakes here are compliance breaches.",
+  concerns:["Collateral segregated per client, segment and asset type","Client funds upstreamed to the clearing corporation","Peak margin files reconciled with CC snapshots"],
+  stack:[{p:"Java/Kotlin services + Postgres",w:"Transactional correctness; batch plus streaming."}],alts:"Existing back-office vendor integrated via the bus."},
+ {id:"audit",x:800,y:640,label:"Audit store",sub:"WORM, ns timestamps",tier:"down",tags:["reg","dr"],
+  what:"Immutable copy of the full order lifecycle, limit changes, kill-switch actions and user access, with nanosecond timestamps.",
+  why:"Evidence for exchange inspections, SEBI audits and client disputes.",
+  concerns:["Write-once storage","Retention period (to verify)","Fast retrieval by UCC, order ID, algo ID"],
+  stack:[{p:"S3-compatible object storage with object lock + Parquet",w:"Cheap, immutable, queryable with ClickHouse/Trino."}],alts:"Dedicated archive appliances."}
+];
+var CMAP={}; C.forEach(function(c){CMAP[c.id]=c;});
+
+var E = [
+ ["retailApp","retailGw",[]],["apiAlgo","retailGw",["reg"]],["inst","fixGw",[]],["prop","llGw",["latency"]],
+ ["retailGw","retailOms",["throughput"]],["retailOms","seq",["throughput"]],["fixGw","seq",["latency"]],
+ ["seq","rms",["throughput","latency"]],["seq","journal",["state","dr"]],["llGw","coloRisk",["latency"]],
+ ["ref","rms",["state"]],["rms","exgw",["latency","throughput"]],["coloRisk","exgw",["latency"]],
+ ["exgw","nse",["latency","reg"]],["exgw","bse",["latency","reg"]],["nse","dropcopy",["state"]],["bse","dropcopy",["state"]],
+ ["dropcopy","posm",["state"]],["posm","rms",["state"]],["md","posm",["throughput"]],["md","coloRisk",["latency"]],
+ ["rms","journal",["state","dr"]],["journal","kafka",["throughput","dr"]],["kafka","surv",["reg"]],["kafka","bo",["reg"]],["kafka","audit",["reg","dr"]],
+ ["console","rms",["reg"]],["console","coloRisk",["reg"]],["nse","md",[]],["bse","md",[]],["exgw","posm",["state"]],["coloRisk","journal",["state"]]
+];
+var EDGES = E.map(function(e){return {id:e[0]+"__"+e[1], from:e[0], to:e[1], tags:e[2]};});
+var EMAP={}; EDGES.forEach(function(e){EMAP[e.id]=e;});
+
+var NS="http://www.w3.org/2000/svg";
+var svg=document.getElementById("arch");
+function el(name,attrs,parent){var n=document.createElementNS(NS,name);for(var k in attrs){n.setAttribute(k,attrs[k]);}if(parent)parent.appendChild(n);return n;}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+// zones
+var zones=[
+  {x:8,y:10,w:1164,h:274,label:"ORDER ENTRY · BROKER PATH",color:"#4f8cff"},
+  {x:8,y:476,w:590,h:100,label:"CO-LOCATION FAST PATH",color:"#f5a524"},
+  {x:8,y:616,w:984,h:94,label:"DOWNSTREAM · ASYNC (never on the order path)",color:"#a77bf3"}
+];
+var gZ=el("g",{},svg);
+zones.forEach(function(z){el("rect",{x:z.x,y:z.y,width:z.w,height:z.h,class:"zone",stroke:z.color,"stroke-opacity":"0.35"},gZ);var t=el("text",{x:z.x+10,y:z.y+14,class:"zonelabel",fill:z.color,"fill-opacity":"0.75"},gZ);t.textContent=z.label;});
+
+var defs=el("defs",{},svg);
+var mk=el("marker",{id:"arrow",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"},defs);
+el("path",{d:"M0,0 L10,5 L0,10 z",fill:"#56648a"},mk);
+var gE=el("g",{},svg), gN=el("g",{},svg), gT=el("g",{},svg);
+
+function anchor(a,b){
+  var ax=a.x+W/2, ay=a.y+H/2, bx=b.x+W/2, by=b.y+H/2, dx=bx-ax, dy=by-ay;
+  if(Math.abs(dx)>=Math.abs(dy)*1.2){
+    var sx=dx>0?a.x+W:a.x, tx=dx>0?b.x:b.x+W;
+    return {sx:sx,sy:ay,tx:tx,ty:by,h:true};
+  } else {
+    var sy=dy>0?a.y+H:a.y, ty=dy>0?b.y:b.y+H;
+    return {sx:ax,sy:sy,tx:bx,ty:ty,h:false};
+  }
+}
+EDGES.forEach(function(e){
+  var a=CMAP[e.from], b=CMAP[e.to], p=anchor(a,b), d;
+  if(p.h){var mx=(p.sx+p.tx)/2; d="M"+p.sx+","+p.sy+" C"+mx+","+p.sy+" "+mx+","+p.ty+" "+p.tx+","+p.ty;}
+  else {var my=(p.sy+p.ty)/2; d="M"+p.sx+","+p.sy+" C"+p.sx+","+my+" "+p.tx+","+my+" "+p.tx+","+p.ty;}
+  e.path=el("path",{d:d,class:"edge","marker-end":"url(#arrow)","data-id":e.id},gE);
+});
+
+C.forEach(function(c){
+  var g=el("g",{class:"node",transform:"translate("+c.x+","+c.y+")","data-id":c.id,tabindex:"0",role:"button","aria-label":c.label},gN);
+  el("rect",{class:"box",width:W,height:H,rx:"10",stroke:TIERS[c.tier].color},g);
+  var t=el("text",{x:"12",y:"23"},g); t.textContent=c.label;
+  var s=el("text",{x:"12",y:"40",class:"sub"},g); s.textContent=c.sub;
+  c.tags.forEach(function(tag,i){
+    var b=el("g",{class:"badge",transform:"translate("+(W-10-i*15)+",-2)"},g);
+    el("circle",{r:"7",fill:CATMAP[tag].color},b);
+    var bt=el("text",{y:"3"},b); bt.textContent=CATMAP[tag].short;
+    var ti=el("title",{},b); ti.textContent=CATMAP[tag].label;
+  });
+  c.g=g;
+  g.addEventListener("click",function(){select(c.id);});
+  g.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();select(c.id);}});
+});
+
+// filters
+var activeCats={}; var tierFilter="all";
+var fBox=document.getElementById("filters");
+var lab=document.createElement("span"); lab.className="muted small"; lab.textContent="Focus areas:"; fBox.appendChild(lab);
+CATS.forEach(function(cat){
+  var b=document.createElement("button"); b.className="chip"; b.setAttribute("data-cat",cat.id);
+  b.innerHTML='<span class="dot" style="background:'+cat.color+'"></span><b style="font-size:11px">'+cat.short+'</b> '+esc(cat.label);
+  b.addEventListener("click",function(){activeCats[cat.id]=!activeCats[cat.id];applyView();});
+  fBox.appendChild(b);
+});
+var clr=document.createElement("button"); clr.className="chip"; clr.textContent="Clear"; clr.addEventListener("click",function(){activeCats={};applyView();}); fBox.appendChild(clr);
+Array.prototype.forEach.call(document.querySelectorAll("#tierSeg button"),function(b){
+  b.addEventListener("click",function(){tierFilter=b.getAttribute("data-tier");setSeg("#tierSeg",b);applyView();});
+});
+function setSeg(sel,btn){Array.prototype.forEach.call(document.querySelectorAll(sel+" button"),function(x){x.classList.toggle("active",x===btn);});}
+function tierMatch(c){
+  if(tierFilter==="all")return true;
+  if(tierFilter==="colo")return c.tier==="colo"||c.tier==="core"||c.tier==="exch";
+  return c.tier==="broker"||c.tier==="core"||c.tier==="exch"||c.tier==="down";
+}
+var walkHL=null; // {nodes:[], edges:[]}
+function applyView(){
+  var cats=Object.keys(activeCats).filter(function(k){return activeCats[k];});
+  Array.prototype.forEach.call(fBox.querySelectorAll(".chip[data-cat]"),function(b){var on=!!activeCats[b.getAttribute("data-cat")];b.classList.toggle("on",on);b.classList.toggle("off",cats.length>0&&!on);});
+  C.forEach(function(c){
+    var vis=tierMatch(c);
+    if(cats.length) vis = vis && c.tags.some(function(t){return cats.indexOf(t)>=0;});
+    if(walkHL) vis = walkHL.nodes.indexOf(c.id)>=0;
+    c.g.classList.toggle("dim",!vis);
+    c.g.classList.toggle("hl",!!walkHL && walkHL.nodes.indexOf(c.id)>=0);
+  });
+  EDGES.forEach(function(e){
+    var a=CMAP[e.from], b=CMAP[e.to];
+    var vis=tierMatch(a)&&tierMatch(b), col=null;
+    if(cats.length){
+      var hit=e.tags.filter(function(t){return cats.indexOf(t)>=0;});
+      vis=vis&&hit.length>0; if(hit.length)col=CATMAP[hit[0]].color;
+    }
+    var hl=false;
+    if(walkHL){vis=walkHL.edges.indexOf(e.id)>=0; hl=vis;}
+    e.path.classList.toggle("dim",!vis);
+    e.path.classList.toggle("hl",hl);
+    e.path.classList.toggle("cat",!!col&&!walkHL);
+    e.path.style.stroke=(col&&!walkHL)?col:"";
+  });
+}
+
+// panel
+var panel=document.getElementById("panel"); var selected=null;
+function tagHtml(t){return '<span class="tag"><i style="background:'+CATMAP[t].color+'"></i>'+esc(CATMAP[t].label)+'</span>';}
+function select(id){
+  var c=CMAP[id]; if(!c)return; selected=id;
+  C.forEach(function(x){x.g.classList.toggle("sel",x.id===id);});
+  var tier=TIERS[c.tier];
+  var h='<h3>'+esc(c.label)+'</h3>'+
+    '<div><span class="tier" style="border-color:'+tier.color+';color:'+tier.color+'">'+esc(tier.label)+'</span></div>'+
+    '<div style="margin-top:6px">'+(c.tags.length?c.tags.map(tagHtml).join(""):'<span class="muted small">No special focus marker</span>')+'</div>'+
+    '<dl><dt>What it does</dt><dd>'+esc(c.what)+'</dd>'+
+    '<dt>Why it matters</dt><dd>'+esc(c.why)+'</dd>'+
+    '<dt>Key design concerns</dt><dd><ul>'+c.concerns.map(function(x){return '<li>'+fmtVerify(esc(x))+'</li>';}).join("")+'</ul></dd>'+
+    '<dt>Suggested tech stack</dt><dd>'+c.stack.map(function(s){return '<div class="stackpick"><b>'+esc(s.p)+'</b><span class="small">Why: '+esc(s.w)+'</span></div>';}).join("")+'</dd>'+
+    '<dt>Alternatives / tradeoffs</dt><dd>'+esc(c.alts)+'</dd>'+
+    '<dt>Connected to</dt><dd class="small">'+EDGES.filter(function(e){return e.from===id||e.to===id;}).map(function(e){var o=e.from===id?e.to:e.from;return '<a href="#" data-go="'+o+'">'+(e.from===id?"→ ":"← ")+esc(CMAP[o].label)+'</a>';}).join(" · ")+'</dd></dl>';
+  panel.innerHTML=h;
+  Array.prototype.forEach.call(panel.querySelectorAll("a[data-go]"),function(a){a.addEventListener("click",function(ev){ev.preventDefault();select(a.getAttribute("data-go"));});});
+}
+function fmtVerify(s){return s.replace(/\(to verify[^)]*\)|to verify/g,function(m){return '<span class="verify">'+m.replace(/[()]/g,"")+'</span>';});}
+function defaultPanel(){
+  panel.innerHTML='<h3>How to read this</h3><p class="small">Click a box for what it does, why it matters, its design concerns and the suggested stack with reasons.</p>'+
+  '<p class="small"><b>Two paths, one rulebook.</b> Prop and HFT orders take the co-lo fast path (amber): strategy, risk and gateway on one box, under 5 µs. Retail and institutional orders take the broker path (blue) through the sequencer and sharded RMS, a few hundred µs to a few ms. Both use the same contract master, rules, exchange gateways and journal (teal).</p>'+
+  '<p class="small"><b>Badges</b>: '+CATS.map(function(c){return '<span class="tag"><i style="background:'+c.color+'"></i>'+c.short+' = '+esc(c.label)+'</span>';}).join("")+'</p>';
+}
+defaultPanel();
+
+// ---------- walkthroughs ----------
+var ORDER_STEPS={
+ retail:[
+  {t:"Client sends the order",n:["retailApp","retailGw"],e:["retailApp__retailGw"],d:"App sends a NewOrder over WebSocket with an idempotency key. Gateway authenticates (OAuth/2FA session), checks the OPS meter and tags the algo ID for API orders.",b:"200–500 µs"},
+  {t:"OMS validation",n:["retailGw","retailOms"],e:["retailGw__retailOms"],d:"Product rules (CNC/MIS/NRML), contract tradable, lot and tick multiple, freeze-quantity slicing into child orders, basket expansion.",b:"100–300 µs"},
+  {t:"Sequence and journal",n:["retailOms","seq","journal"],e:["retailOms__seq","seq__journal"],d:"Sequencer assigns a sequence number and the shard (by UCC). The command is journaled and acknowledged by the hot standby before anything leaves the firm.",b:"20–50 µs"},
+  {t:"Pre-trade RMS checks",n:["seq","rms","ref","posm"],e:["seq__rms","ref__rms","posm__rms"],d:"Price band / operating range, order value, upfront margin (cash: max(VaR+ELM, 20%); F&O: SPAN + exposure, full premium for option buys), collateral after haircut, position and MWPL ban checks, self-trade. Margin is reserved.",b:"20–50 µs"},
+  {t:"Exchange gateway",n:["rms","exgw","nse"],e:["rms__exgw","exgw__nse"],d:"Order encoded in NNF (NSE) or ETI (BSE) on a session from the pool, respecting that session's message-rate throttle.",b:"10–30 µs"},
+  {t:"Exchange ack / trade",n:["nse","exgw","posm"],e:["exgw__nse","exgw__posm"],d:"Exchange returns order ack (exchange order number) and later trades. Gateway journals them and pushes execution reports back to the client.",b:"exchange-side: measure, don't budget"},
+  {t:"Position and margin update",n:["posm","rms","md"],e:["exgw__posm","posm__rms","md__posm"],d:"Fill updates the position, releases unused reserved margin, recomputes MTM. Client sees the fill and new available margin (conflated ~100 ms).",b:"10–50 µs"},
+  {t:"Drop copy, back office, audit",n:["nse","dropcopy","journal","kafka","bo","audit","surv"],e:["nse__dropcopy","journal__kafka","kafka__bo","kafka__audit","kafka__surv"],d:"Independent drop copy reconciles fills against the journal. Kafka fans out to back office (contract notes, obligations), surveillance (OTR, spoofing) and WORM audit. All asynchronous.",b:"async: ms to seconds"}
+ ],
+ inst:[
+  {t:"FIX NewOrderSingle arrives",n:["inst","fixGw"],e:["inst__fixGw"],d:"FIX session checks sequence numbers and per-session throttle, then decodes tags into the internal binary order.",b:"10–20 µs"},
+  {t:"Normalise and route",n:["fixGw","seq"],e:["fixGw__seq"],d:"Account and CP code mapping, routing by exchange and segment. Institutional orders skip retail product logic.",b:"5–10 µs"},
+  {t:"Sequence and journal",n:["seq","journal"],e:["seq__journal"],d:"Sequenced and replicated to the hot standby (RPO 0 in-site) before release.",b:"10–30 µs"},
+  {t:"Pre-trade RMS checks",n:["seq","rms","ref","posm"],e:["seq__rms","ref__rms","posm__rms"],d:"Credit/exposure limits per client and dealer, price and quantity checks, margin or custodian confirmation, position limits.",b:"5–20 µs"},
+  {t:"Exchange gateway",n:["rms","exgw","nse"],e:["rms__exgw","exgw__nse"],d:"Session pool chosen for the segment; NNF / ETI encode.",b:"10–20 µs"},
+  {t:"Exchange ack / trade",n:["nse","exgw","posm"],e:["exgw__nse","exgw__posm"],d:"Ack and fills are journaled and turned into FIX ExecutionReports.",b:"exchange-side: measure, don't budget"},
+  {t:"Position and limit update",n:["posm","rms"],e:["exgw__posm","posm__rms"],d:"Positions and utilisation updated; the dealer's blotter refreshes.",b:"10–30 µs"},
+  {t:"Drop copy, allocations, back office",n:["dropcopy","kafka","bo","audit"],e:["nse__dropcopy","journal__kafka","kafka__bo","kafka__audit"],d:"Drop copy to the client, allocations by CP code, contract notes and audit downstream.",b:"async"}
+ ],
+ colo:[
+  {t:"Strategy emits an order",n:["prop","llGw"],e:["prop__llGw"],d:"Strategy writes an SBE message into a shared-memory ring. No syscalls, no allocation.",b:"0.2–0.5 µs"},
+  {t:"Static validation",n:["llGw"],e:[],d:"Contract, lot and tick multiple, freeze quantity, from flat in-memory tables.",b:"0.1–0.2 µs"},
+  {t:"Inline risk (co-lo risk shard)",n:["llGw","coloRisk","md"],e:["llGw__coloRisk","md__coloRisk"],d:"Price band vs latest tick, order value, position and budget slice of firm limits, OTR and message-rate budget per algo ID, loop detection.",b:"0.3–1 µs"},
+  {t:"Journal (asynchronous)",n:["coloRisk","journal"],e:["coloRisk__journal"],d:"Event copied to a local NVMe log and a replica off the critical path; the order is not held for it. Gap is bounded and reconciled from the exchange on failure.",b:"off path (~0.1 µs enqueue)"},
+  {t:"Exchange gateway (kernel bypass)",n:["coloRisk","exgw","nse"],e:["coloRisk__exgw","exgw__nse"],d:"NNF/ETI encode and send through ef_vi/Onload or DPDK with hardware timestamps.",b:"1–2 µs"},
+  {t:"Exchange ack / trade",n:["nse","exgw","coloRisk"],e:["exgw__nse"],d:"Ack and fills update the co-lo position immediately; the strategy reacts.",b:"exchange-side: measure"},
+  {t:"Firm view updated",n:["coloRisk","journal","posm"],e:["coloRisk__journal","exgw__posm"],d:"Positions stream to the central engine; the aggregator rebalances this box's budget slice every 50–100 ms.",b:"async"},
+  {t:"Surveillance and audit",n:["journal","kafka","surv","audit"],e:["journal__kafka","kafka__surv","kafka__audit"],d:"OTR by algo ID, loop and spoofing analytics, audit trail.",b:"async"}
+ ]
+};
+var TIER_TOTAL={retail:"< 3 ms inside the OMS (< 50 ms at the edge)",inst:"< 150 µs gateway-in to exchange-out",colo:"< 5 µs strategy to wire"};
+var RMS_STEPS=[
+  {t:"Market moves",n:["md","posm"],e:["md__posm"],u:62,d:"Ticks arrive; MTM recomputes for every open position of the account (conflated for retail). Utilisation = margin used ÷ collateral after haircut."},
+  {t:"Utilisation crosses 70%: alert",n:["posm","rms","retailGw"],e:["posm__rms"],u:72,d:"Broker-policy threshold (configurable). Client notified; nothing blocked yet."},
+  {t:"Peak-margin tracking",n:["posm","bo"],e:["posm__rms"],u:80,d:"Intraday peak of margin required is tracked against collateral, because the clearing corporations take at least 4 random snapshots (derivatives using beginning-of-day SPAN/ELM parameters). A shortfall at any snapshot is penalised."},
+  {t:"Crosses 90%: square-off-only mode",n:["rms","posm"],e:["posm__rms"],u:91,d:"RMS blocks risk-increasing orders for this UCC; only position-reducing orders pass."},
+  {t:"Auto square-off",n:["rms","exgw","nse"],e:["rms__exgw","exgw__nse"],u:95,d:"RMS generates marketable limit orders inside the operating range, sliced by freeze quantity, largest-loss positions first. Each is a normal journaled order."},
+  {t:"Fills reduce exposure",n:["nse","exgw","posm"],e:["exgw__posm","posm__rms"],u:55,d:"Margin released, the account leaves square-off mode once below the policy threshold."},
+  {t:"Runaway algo → kill switch",n:["console","rms","coloRisk","exgw","nse"],e:["console__rms","console__coloRisk","rms__exgw","exgw__nse"],u:55,d:"Loop detection or MTM loss limit fires (or a human presses kill): block new orders for the algo ID, mass cancel open orders, use the exchange-side kill facility where offered."},
+  {t:"Record and report",n:["journal","kafka","audit","surv"],e:["rms__journal","journal__kafka","kafka__audit","kafka__surv"],u:55,d:"Every alert, square-off and kill is journaled, audited and sent to surveillance; client communication is logged."}
+];
+var walkMode="order", walkTier="retail", stepIdx=0, playing=null;
+function steps(){return walkMode==="order"?ORDER_STEPS[walkTier]:RMS_STEPS;}
+function renderStep(){
+  var S=steps(), s=S[stepIdx];
+  walkHL={nodes:s.n,edges:s.e};
+  applyView();
+  document.getElementById("stepCount").textContent="Step "+(stepIdx+1)+" of "+S.length;
+  var pr=document.getElementById("progress"); pr.innerHTML="";
+  S.forEach(function(_,i){var sp=document.createElement("span"); if(i<=stepIdx)sp.className="done"; pr.appendChild(sp);});
+  var h='<div class="num">'+(walkMode==="order"?"Order lifecycle · "+({retail:"Retail",inst:"Institutional",colo:"Co-lo HFT"})[walkTier]:"RMS event")+'</div><h4>'+esc(s.t)+'</h4><div>'+esc(s.d)+'</div>';
+  if(walkMode==="order"){
+    h+='<div class="budgets">'+["retail","inst","colo"].map(function(t){
+      var st=ORDER_STEPS[t][Math.min(stepIdx,ORDER_STEPS[t].length-1)];
+      return '<div class="budget'+(t===walkTier?' active':'')+'"><div class="k">'+({retail:"Retail",inst:"Institutional",colo:"Co-lo HFT"})[t]+' · this hop</div><div class="v">'+esc(st.b)+'</div><div class="k">'+esc(st.t)+'</div></div>';
+    }).join("")+'</div><div class="small muted" style="margin-top:8px">Tier total target (p99): <b>'+esc(TIER_TOTAL[walkTier])+'</b></div>';
+  } else {
+    var col=s.u>=90?"#ff4d6d":(s.u>=70?"#f5a524":"#34d399");
+    h+='<div style="margin-top:10px" class="small muted">Margin utilisation (illustrative)</div><div class="gauge"><div class="fill" style="width:'+s.u+'%;background:'+col+'"></div><div class="mark" style="left:70%"></div><div class="mark" style="left:90%"></div></div><div class="small muted" style="margin-top:4px">'+s.u+'% · markers at 70% alert and 90% square-off (broker policy, configurable)</div>';
+  }
+  document.getElementById("stepCard").innerHTML=h;
+  document.getElementById("prevBtn").disabled=stepIdx===0;
+  document.getElementById("nextBtn").disabled=stepIdx===S.length-1;
+  animateTokens(s.e);
+  if(s.n.length) select(s.n[s.n.length-1]);
+}
+var tokens=[];
+function animateTokens(edgeIds){
+  tokens.forEach(function(t){cancelAnimationFrame(t.raf); if(t.node.parentNode)t.node.parentNode.removeChild(t.node);});
+  tokens=[];
+  edgeIds.forEach(function(id,i){
+    var e=EMAP[id]; if(!e)return;
+    var path=e.path, len=path.getTotalLength?path.getTotalLength():0;
+    var dot=el("circle",{r:"6",fill:"#ffd166",class:"token",stroke:"#0b0f17","stroke-width":"2"},gT);
+    var tok={node:dot,raf:0}; tokens.push(tok);
+    var start=null, delay=i*350, dur=900;
+    function frame(ts){
+      if(start===null)start=ts;
+      var el2=ts-start-delay; var f=Math.max(0,Math.min(1,el2/dur));
+      if(len>0){var pt=path.getPointAtLength(f*len); dot.setAttribute("cx",pt.x); dot.setAttribute("cy",pt.y);}
+      dot.setAttribute("opacity",el2<0?"0":"1");
+      if(f<1) tok.raf=requestAnimationFrame(frame);
+    }
+    tok.raf=requestAnimationFrame(frame);
+  });
+}
+function stopPlay(){if(playing){clearInterval(playing);playing=null;}document.getElementById("playBtn").textContent="▶ Play";}
+document.getElementById("nextBtn").addEventListener("click",function(){stopPlay();if(stepIdx<steps().length-1){stepIdx++;renderStep();}});
+document.getElementById("prevBtn").addEventListener("click",function(){stopPlay();if(stepIdx>0){stepIdx--;renderStep();}});
+document.getElementById("resetBtn").addEventListener("click",function(){stopPlay();stepIdx=0;renderStep();});
+document.getElementById("playBtn").addEventListener("click",function(){
+  if(playing){stopPlay();return;}
+  if(stepIdx>=steps().length-1){stepIdx=0;renderStep();}
+  document.getElementById("playBtn").textContent="❚❚ Pause";
+  playing=setInterval(function(){if(stepIdx<steps().length-1){stepIdx++;renderStep();}else stopPlay();},2600);
+});
+Array.prototype.forEach.call(document.querySelectorAll("#walkMode button"),function(b){b.addEventListener("click",function(){stopPlay();walkMode=b.getAttribute("data-mode");setSeg("#walkMode",b);document.getElementById("walkTier").style.display=walkMode==="order"?"":"none";stepIdx=0;renderStep();});});
+Array.prototype.forEach.call(document.querySelectorAll("#walkTier button"),function(b){b.addEventListener("click",function(){stopPlay();walkTier=b.getAttribute("data-wt");setSeg("#walkTier",b);stepIdx=Math.min(stepIdx,steps().length-1);renderStep();});});
+
+// ---------- tabs ----------
+var currentTab="arch";
+function showTab(t){
+  currentTab=t;
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.classList.toggle("active",b.getAttribute("data-tab")===t);});
+  var archWalk=(t==="arch"||t==="walk");
+  document.getElementById("tab-arch-walk").classList.toggle("active",archWalk);
+  ["cmp","tp","stack","plan"].forEach(function(x){document.getElementById("tab-"+x).classList.toggle("active",x===t);});
+  document.getElementById("walkBox").style.display=t==="walk"?"":"none";
+  document.getElementById("walk-intro").style.display=t==="walk"?"":"none";
+  document.getElementById("arch-intro").style.display=t==="arch"?"":"none";
+  document.getElementById("filters").style.display=t==="arch"?"":"none";
+  stopPlay();
+  if(t==="walk"){renderStep();}
+  else if(t==="arch"){walkHL=null;animateTokens([]);applyView();if(!selected)defaultPanel();}
+}
+Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.addEventListener("click",function(){showTab(b.getAttribute("data-tab"));});});
+
+// ---------- compare ----------
+var CMP={
+ omsrms:{cols:[
+  {h:"OMS — Order Management System",c:"#4f8cff",items:["Accepts orders from every channel (apps, API, FIX, co-lo)","Order types and products: limit/market/SL, CNC/MIS/NRML, AMO, GTT, baskets, brackets","Order state machine: new → ack → partial → filled / cancelled / rejected","Freeze-quantity slicing, routing by exchange and segment, NSE/BSE smart routing (cash)","Modify / cancel, order book and trade book for clients and dealers","Execution reports, drop copies, contract-note data downstream","Goal: never lose, duplicate or mis-state an order"]},
+  {h:"RMS — Risk Management System",c:"#ff8a3d",items:["Decides if an order may go out (pre-trade checks) and keeps the firm inside its limits","Upfront margin: cash max(VaR+ELM, 20%); F&O SPAN + exposure; full option premium","Collateral after haircut, client-level segregation","Limits hierarchy: firm > segment > business line > dealer/strategy > client","Positions, MTM, peak margin, index FutEq, MWPL ban list","Auto square-off, kill switches, algo controls (OTR, OPS, loop detection)","Goal: no order that breaks a rule or the firm's capital ever reaches the exchange"]}
+ ],note:"In this design they share one sequenced journal and one shard per account, so the OMS order state and the RMS risk state of an account change together, atomically, on the same thread."},
+ phase:{cols:[
+  {h:"Pre-trade (before the order leaves)",c:"#ff4d6d",items:["Contract, lot, tick, freeze qty","Price band / operating range / fat-finger vs LTP","Order value and quantity caps, open-order value","Upfront margin reservation and collateral check","Position limits, MWPL ban, index FutEq budget","Algo ID, 10 OPS retail threshold, OTR budget","Self-trade prevention, kill-switch state"]},
+  {h:"At-trade (as fills arrive, intraday)",c:"#f5a524",items:["Positions and MTM on every fill and tick","Margin true-up, release of unused reservation","Peak-margin tracking vs random CC snapshots","Index FutEq intraday limits: ₹5,000 cr net, ₹10,000 cr gross per entity per index","Utilisation alerts, square-off-only mode, auto square-off","Loop / runaway detection, automatic algo kill","Expiry-day extra 2% ELM on short index options"]},
+  {h:"Post-trade (after the fill / EOD)",c:"#34d399",items:["Drop-copy reconciliation against the journal","Obligations, contract notes, client collateral and funds reporting","Peak and EOD margin reporting to the clearing corporation","End-of-day FutEq limit (₹1,500 cr net: to verify)","OTR penalty computation, surveillance alerts","Physical settlement handling for stock F&O","Audit trail and regulatory reports"]}
+ ],note:"Pre-trade is on the hot path and must be microseconds. At-trade runs on the same shard thread but is event-driven. Post-trade is asynchronous and can take seconds to hours."},
+ lines:{table:true}
+};
+var LINES=[["Check","Retail","Institutional","Prop","Algo/HFT"],
+ ["Contract, lot, tick","Yes","Yes","Yes","Yes"],
+ ["Freeze quantity","Auto-slice","Slice or reject","Reject","Reject"],
+ ["Price band / fat finger","Yes","Yes","Yes","Tighter"],
+ ["Upfront margin","Client collateral","Client / custodian","Firm capital","Firm or client"],
+ ["Client-level collateral","Yes","Yes","—","If client"],
+ ["Position limits / MWPL / FutEq","Yes","Yes","Yes","Yes"],
+ ["Order rate","10 OPS per client/exchange/segment unless registered","Per session","Per strategy","Per algo ID"],
+ ["Algo ID","API orders","If algo","If algo","Always"],
+ ["MTM loss limit","Yes","Optional","Yes","Yes"],
+ ["Auto square-off","Yes (MIS + margin breach)","By agreement","Desk policy","Kill on breach"]];
+function renderCmp(k){
+  var d=CMP[k], out="";
+  if(d.table){
+    out='<div class="tablewrap"><table><tr>'+LINES[0].map(function(h){return "<th>"+esc(h)+"</th>";}).join("")+'</tr>'+LINES.slice(1).map(function(r){return "<tr>"+r.map(function(x,i){return (i===0?"<td><b>":"<td>")+esc(x)+(i===0?"</b></td>":"</td>");}).join("")+"</tr>";}).join("")+'</table></div>';
+  } else {
+    out='<div class="'+(d.cols.length===3?"grid3":"grid2")+'">'+d.cols.map(function(c){return '<div class="card cmp-col" style="border-top:3px solid '+c.c+'"><h3>'+esc(c.h)+'</h3><ul>'+c.items.map(function(i){return "<li>"+fmtVerify(esc(i))+"</li>";}).join("")+'</ul></div>';}).join("")+'</div><div class="callout">'+esc(d.note)+'</div>';
+  }
+  document.getElementById("cmpBody").innerHTML=out;
+}
+Array.prototype.forEach.call(document.querySelectorAll("#cmpSeg button"),function(b){b.addEventListener("click",function(){setSeg("#cmpSeg",b);renderCmp(b.getAttribute("data-c"));});});
+renderCmp("omsrms");
+
+// ---------- throughput ----------
+var TP=[
+ ["1 · Shard by account (UCC)","Client-level margin is the regulatory unit, so all of a client's orders, positions and margin live on one shard. 16–32 shards spread 100k+/s to a few thousand per shard.","throughput"],
+ ["2 · Single-writer, in-memory","One pinned thread owns each shard's state: no locks, no contention, cache-resident data, deterministic replay.","latency"],
+ ["3 · Journal = source of truth","Every command is sequenced and appended once; state is rebuilt from snapshot + replay; the hot standby consumes the same log.","state"],
+ ["4 · Budgets for global limits","Firm, segment, index FutEq and per-instrument limits are split into slices per shard and topped up every 50–100 ms. No synchronous global lock.","state"],
+ ["5 · Kernel bypass in co-lo","ef_vi/Onload or DPDK, hardware timestamps, busy-spin cores. Removes the kernel's tens of microseconds from the HFT path.","latency"],
+ ["6 · Lock-free rings, zero allocation","SPSC/MPSC ring buffers between stages, preallocated pools and flyweight SBE codecs: no GC or malloc on the hot path.","throughput"],
+ ["7 · Session pools at the exchange","Each exchange session has a subscribed message rate, so throughput scales by adding sessions per segment (limits to verify).","reg"],
+ ["8 · Separate retail tier","Retail bursts at 09:15 and on expiry get their own hosts and sequencer group, so they never add jitter to HFT or institutional flow.","dr"],
+ ["9 · Kafka only downstream","Surveillance, back office and analytics read from Kafka; their lag can never slow an order.","throughput"]
+];
+document.getElementById("tpCards").innerHTML=TP.map(function(t){var c=CATMAP[t[2]];return '<div class="card"><div class="small" style="color:'+c.color+'">● '+esc(c.label)+'</div><h3 style="margin-top:4px">'+esc(t[0])+'</h3><div class="small">'+fmtVerify(esc(t[1]))+'</div></div>';}).join("");
+function num(id){var v=parseFloat(document.getElementById(id).value);return isFinite(v)?v:0;}
+function fmt(n,d){return n.toLocaleString("en-IN",{maximumFractionDigits:d===undefined?0:d});}
+function calc(){
+  var ops=num("in_ops"), shards=Math.max(1,num("in_shards")), cap=Math.max(1,num("in_cap")), skew=Math.max(1,num("in_skew")), epo=num("in_epo"), bytes=num("in_bytes"), sess=Math.max(1,num("in_sess"));
+  document.getElementById("v_ops").textContent=fmt(ops)+"/s"; document.getElementById("v_shards").textContent=shards; document.getElementById("v_skew").textContent=skew.toFixed(1)+"×";
+  var avg=ops/shards, hot=avg*skew, util=hot/cap, head=cap/hot;
+  var evps=ops*epo, mbs=evps*bytes/1e6, sessionHours=6.25, tb=mbs*3600*sessionHours/1e6;
+  var sessions=Math.ceil(ops/sess);
+  var shardsNeeded=Math.ceil(ops*skew/(cap*0.5));
+  var cls=util<0.5?"ok":(util<0.7?"warnc":"bad");
+  document.getElementById("calcOut").innerHTML=
+   card("Average load per shard",fmt(avg)+"/s","")+
+   card("Busiest shard load",fmt(hot)+"/s","avg × skew")+
+   card("Headroom on busiest shard",'<span class="'+cls+'">'+head.toFixed(2)+"×</span>","capacity ÷ busiest load")+
+   card("Shards for ≤ 50% busiest-shard utilisation",fmt(shardsNeeded),"")+
+   card("Journal events/sec",fmt(evps),"")+
+   card("Journal write rate",fmt(mbs,1)+" MB/s",fmt(tb,2)+" TB per 6.25 h session, before compression")+
+   card("Exchange sessions needed",fmt(sessions),"at the per-session rate entered (to verify)")+
+   card("Orders/sec per shard at 50% target",fmt(cap*0.5),"keep half the capacity free for bursts");
+  var f=document.getElementById("utilFill"); f.style.width=Math.min(100,util*100)+"%"; f.style.background=util<0.5?"#34d399":(util<0.7?"#f5a524":"#ff4d6d");
+  document.getElementById("utilNote").textContent=(util*100).toFixed(0)+"% of per-shard capacity. Aim to keep the busiest shard under 50% (marker) so 09:15 and expiry bursts don't build queues; above 70% tail latency grows quickly."+(util>=1?" Over capacity: add shards, split hot accounts, or speed up the shard.":"");
+}
+function card(k,v,sub){return '<div class="card"><div class="k">'+esc(k)+'</div><div class="v">'+v+'</div>'+(sub?'<div class="k">'+fmtVerify(esc(sub))+'</div>':"")+'</div>';}
+["in_ops","in_shards","in_cap","in_skew","in_epo","in_bytes","in_sess"].forEach(function(id){document.getElementById(id).addEventListener("input",calc);});
+calc();
+
+// ---------- stack table ----------
+function renderStack(f){
+  var rows=C.filter(function(c){return c.tier!=="exch" && (f==="all"||c.tier===f);});
+  document.getElementById("stackTable").innerHTML='<tr><th>Component</th><th>Tier</th><th>Suggested stack</th><th>Why</th><th>Alternatives / tradeoffs</th><th>Focus</th></tr>'+
+   rows.map(function(c){return '<tr><td><a href="#" data-open="'+c.id+'"><b>'+esc(c.label)+'</b></a></td><td style="color:'+TIERS[c.tier].color+'">'+esc(TIERS[c.tier].label)+'</td><td>'+c.stack.map(function(s){return esc(s.p);}).join("<br>")+'</td><td class="small">'+c.stack.map(function(s){return esc(s.w);}).join("<br>")+'</td><td class="small">'+esc(c.alts)+'</td><td>'+c.tags.map(function(t){return '<span title="'+esc(CATMAP[t].label)+'" class="tag"><i style="background:'+CATMAP[t].color+'"></i>'+CATMAP[t].short+'</span>';}).join("")+'</td></tr>';}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#stackTable a[data-open]"),function(a){a.addEventListener("click",function(ev){ev.preventDefault();showTab("arch");select(a.getAttribute("data-open"));window.scrollTo(0,0);});});
+}
+Array.prototype.forEach.call(document.querySelectorAll("#stackSeg button"),function(b){b.addEventListener("click",function(){setSeg("#stackSeg",b);renderStack(b.getAttribute("data-s"));});});
+renderStack("all");
+
+// ---------- plan ----------
+var PHASES=[
+ {p:"Phase 0",h:"Foundations",dur:"6–8 weeks",col:"#22c1a5",scope:["Event journal + sequencer with replay and hot standby","Internal order/event schema (SBE) and idempotent order IDs","Contract master and risk-file loaders (SPAN, VaR/ELM, bands, freeze qty)","Risk-check interface and limit hierarchy model","Exchange simulator and deterministic replay test harness"],exit:"Replay is bit-identical; 200k orders/sec through a stubbed risk check on test hardware.",why:"These are the irreversible decisions: everything later plugs into them."},
+ {p:"Phase 1",h:"One exchange, retail tier",dur:"Start: NSE CM",col:"#4f8cff",scope:["Retail gateway (REST/WS), OAuth/2FA, OPS meter, algo IDs","Retail OMS: CNC/MIS, AMO, freeze slicing","RMS shards: cash margin max(VaR+ELM, 20%), collateral, price bands","NNF gateway for NSE CM, drop copy, back-office feed","Kill switches and risk console"],exit:"Exchange conformance passed; peak margin reconciles with CC snapshots; p99 < 3 ms inside the OMS.",why:"Smallest slice that is a real, regulated product. Few shards needed at first; the sharding key is already fixed."},
+ {p:"Phase 2",h:"F&O + institutional / FIX",dur:"NSE F&O",col:"#b388ff",scope:["SPAN + exposure margin, option premium, expiry-day extra ELM","MWPL ban list, index FutEq intraday budgets and aggregator","Auto square-off engine","FIX gateway, drop copy to clients, CP codes","More shards as volume grows"],exit:"F&O conformance; FutEq monitoring matches exchange snapshots; FIX p99 < 150 µs.",why:"Adds the hardest risk maths on top of a proven core."},
+ {p:"Phase 3",h:"Co-lo HFT tier",dur:"NSE co-lo",col:"#f5a524",scope:["Kernel-bypass stack, co-lo risk library (same rules)","Budget slices for firm limits, fail-closed","TBT feed handlers, hardware timestamping","Algo registration, OTR budgets, loop detection"],exit:"< 5 µs p99 strategy-to-wire measured by capture; budget rebalancing proven under load.",why:"Only worth the cost once prop/HFT volume is real; the shared rules and journal make it an add-on, not a rewrite."},
+ {p:"Phase 4",h:"Multi-exchange + DR hardening",dur:"BSE + DR",col:"#34d399",scope:["BSE ETI gateways, EOBI, NSE/BSE smart routing for cash, SENSEX derivatives","DR site with live connectivity, async journal replication","Failover drills, chaos tests, surveillance models","Glitch-framework reporting and evidence"],exit:"DR RTO ≤ 2 h and RPO ≤ 15 min demonstrated (applicability to verify), target 30 min / seconds.",why:"Hardening and breadth once the core is stable; DR design (journal replication) was already decided in Phase 0."}
+];
+var phaseSel=0;
+function renderPhases(){
+  document.getElementById("phases").innerHTML=PHASES.map(function(ph,i){return '<div class="phase'+(i===phaseSel?' active':'')+'" data-i="'+i+'" tabindex="0"><div class="p">'+esc(ph.p)+' · '+esc(ph.dur)+'</div><h4>'+esc(ph.h)+'</h4><div class="bar" style="background:'+ph.col+'"></div></div>';}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".phase"),function(d){d.addEventListener("click",function(){phaseSel=+d.getAttribute("data-i");renderPhases();});});
+  var ph=PHASES[phaseSel];
+  document.getElementById("phaseDetail").innerHTML='<h3 style="margin-top:0">'+esc(ph.p+": "+ph.h)+'</h3><div class="grid2"><div><b class="small muted">SCOPE</b><ul>'+ph.scope.map(function(s){return "<li>"+esc(s)+"</li>";}).join("")+'</ul></div><div><b class="small muted">EXIT CRITERIA</b><p>'+fmtVerify(esc(ph.exit))+'</p><b class="small muted">WHY THIS ORDER</b><p>'+esc(ph.why)+'</p></div></div>';
+}
+renderPhases();
+var DEC=[
+ ["Event journal as source of truth (event sourcing)","now","Recovery, standby, DR and audit all depend on it; retrofitting means rewriting state handling everywhere."],
+ ["Sharding key = account (UCC / strategy book)","now","Changing it later means migrating live state and rewriting every check; client-level margin makes UCC the natural key."],
+ ["Pre-trade risk-check interface (one rule API for co-lo and broker paths)","now","Lets the co-lo tier reuse the same rules later instead of a second, divergent RMS."],
+ ["Limit hierarchy model (firm > segment > line > dealer/strategy > client)","now","Every limit, report and console screen hangs off it."],
+ ["Contract master and versioned reference-data model","now","Every component reads it; tokens and versions leak into orders and the journal."],
+ ["Idempotent order IDs and internal message schema (SBE)","now","IDs are persisted and sent to exchanges and clients; changing them breaks reconciliation."],
+ ["Budget approach for cross-shard limits","now","Decides whether global limits ever become a synchronous bottleneck."],
+ ["Clock sync and timestamp points (PTP, ns)","now","Audit and latency evidence need them from the first order."],
+ ["Number of shards and hosts","defer","Scales by config once the key is fixed; start with a few."],
+ ["Co-lo / kernel bypass / FPGA","defer","Expensive; add in Phase 3 when HFT volume justifies it."],
+ ["BSE connectivity and smart routing","defer","A new gateway adapter behind the same interface."],
+ ["Language for the co-lo tier (C++ vs Rust)","defer","Decide with the HFT team; the rule interface stays the same."],
+ ["Vendor vs in-house FIX engine, SPAN library","defer","Swappable behind interfaces; start with what certifies fastest."],
+ ["Cloud for retail edge and analytics","defer","Subject to SEBI cloud framework and data localisation; core stays on-prem/co-lo."],
+ ["Surveillance models and analytics store","defer","Reads from Kafka; can evolve independently."],
+ ["DR site build-out","defer","Journal replication design is fixed now; the site itself comes in Phase 4."]
+];
+function renderDec(f){
+  document.getElementById("decTable").innerHTML='<tr><th>Decision</th><th>When</th><th>Why</th></tr>'+DEC.filter(function(d){return f==="all"||d[1]===f;}).map(function(d){return '<tr><td><b>'+esc(d[0])+'</b></td><td><span class="pill '+d[1]+'">'+(d[1]==="now"?"Decide now":"Defer")+'</span></td><td class="small">'+esc(d[2])+'</td></tr>';}).join("");
+}
+Array.prototype.forEach.call(document.querySelectorAll("#decSeg button"),function(b){b.addEventListener("click",function(){setSeg("#decSeg",b);renderDec(b.getAttribute("data-d"));});});
+renderDec("all");
+
+applyView();
+window.__explainer={C:C,EDGES:EDGES,select:select,showTab:showTab,ORDER_STEPS:ORDER_STEPS,RMS_STEPS:RMS_STEPS,calc:calc};
+})();
+</script>
+</body>
+</html>
