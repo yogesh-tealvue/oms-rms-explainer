@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMS/RMS phased development & deployment explainer</title>
+<style>
+:root{--bg:#0b0f17;--bg2:#111725;--card:#151c2c;--card2:#1b2437;--line:#26314a;--text:#e6ebf5;--muted:#9aa7c0;--dim:#6b7893;
+--p0:#22c1a5;--p1:#4f8cff;--p2:#b388ff;--p3:#f5a524;--p4:#34d399;--crit:#ff4d6d;--cert:#ffd166;
+--c-throughput:#ff8a3d;--c-latency:#ff4d6d;--c-state:#b388ff;--c-reg:#3fa9ff;--c-dr:#34d399;--radius:12px;
+--font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5}
+a{color:#8fb6ff}
+header{padding:20px 24px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1524,#0b0f17)}
+header h1{margin:0 0 4px;font-size:22px;font-weight:650}
+header p{margin:0 0 6px;color:var(--muted);font-size:14px}
+.links{font-size:13px;display:flex;flex-wrap:wrap;gap:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,15,23,.97);z-index:20}
+nav button.t{background:transparent;border:1px solid var(--line);color:var(--muted);padding:6px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px}
+nav button.t.active{background:var(--card2);color:var(--text);border-color:#3a4a6c}
+nav .spacer{flex:1}
+main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
+section.tab{display:none}section.tab.active{display:block}
+h2{font-size:19px;margin:6px 0 10px}h3{font-size:16px;margin:18px 0 8px}
+.muted{color:var(--muted)}.small{font-size:13px}.dim{color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--muted);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.active{background:var(--card2);color:var(--text)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 10px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:12px 0}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.metric .v{font-size:24px;font-weight:650;font-family:var(--mono)}
+.metric .k{font-size:12.5px;color:var(--muted)}
+.est{color:var(--cert);font-size:11.5px;font-weight:600;border:1px solid rgba(255,209,102,.45);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.verify{color:#f5a524;font-size:11.5px;font-weight:600;border:1px solid rgba(245,165,36,.5);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.callout{border-left:3px solid var(--p1);background:var(--card);padding:12px 14px;border-radius:8px;margin:10px 0}
+.callout.warn{border-left-color:var(--p3)}
+.wrap{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:8px;overflow-x:auto}
+svg{display:block}
+svg#gantt{width:100%;min-width:980px;height:auto}
+svg#topo{width:100%;min-width:860px;height:auto}
+svg#dep{width:100%;min-width:980px;height:auto}
+.gl{fill:var(--muted);font-size:11.5px;font-family:var(--font)}
+.gh{fill:var(--text);font-size:12px;font-weight:650;font-family:var(--font)}
+.gbar{cursor:pointer}
+.gbar:hover{filter:brightness(1.3)}
+.slider{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.slider input{flex:1;min-width:240px;accent-color:#4f8cff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2)}
+.chip.live{border-color:#34d399;color:#b7f5dc}.chip.build{border-color:#f5a524;color:#ffd9a0}.chip.off{opacity:.35}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;position:sticky;top:0;background:var(--card)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--card2)}
+tr.sel td{background:#1d2b45}
+.tg{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;font-weight:700;color:#0b0f17;margin-right:2px}
+input.search{background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit;min-width:240px}
+select{background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font:inherit}
+.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.site h4{margin:0 0 2px;font-size:15px}
+.site .sub{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.srv{display:grid;grid-template-columns:44px 1fr;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:13px}
+.srv .n{font-family:var(--mono);font-size:18px;font-weight:650;text-align:right}
+.srv .n.z{color:var(--dim)}
+.srv .s{color:var(--muted);font-size:12px}
+.site.absent{opacity:.4}
+.delta{color:#34d399;font-size:11.5px;font-weight:600}
+.heat td.h{text-align:center;font-family:var(--mono);font-weight:650;color:#0b0f17}
+.bars .row{display:grid;grid-template-columns:110px 1fr 90px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.bars .track{height:16px;background:var(--bg2);border-radius:4px;overflow:hidden;display:flex}
+.bars .seg2{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:6px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.phasebtns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.pb{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--text);font:inherit;text-align:left}
+.pb.active{background:var(--card2);border-color:#5b6b8f}
+.pb small{display:block;color:var(--muted);font-size:11.5px}
+ul.clean{padding-left:18px;margin:6px 0}ul.clean li{margin:3px 0}
+.lang{font-size:11.5px;padding:1px 7px;border-radius:999px;background:rgba(245,165,36,.15);color:#ffc766;font-weight:600}
+.panelbox{margin-top:12px}
+.node rect{cursor:pointer}
+footer{color:var(--dim);font-size:12.5px;padding:20px 24px;border-top:1px solid var(--line)}
+code{font-family:var(--mono);font-size:.92em;background:var(--card2);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>OMS/RMS phased development &amp; deployment explainer</h1>
+  <p>NSE/BSE cash + F&amp;O · retail, institutional, prop, algo/HFT · 100k+ orders/sec. What gets built, where it runs, on how many servers, by whom, and when. Go is the base stack; switch the language option to see what changes. Draft v0.1, 10 Dec 2026.</p>
+  <div class="links"><a href="index.html">← Architecture explainer</a><a href="agent-team.html">Human + AI agent team plan</a></div>
+</header>
+<nav>
+  <button class="t active" data-tab="overview">1 · Overview &amp; timeline</button>
+  <button class="t" data-tab="infra">2 · Sites &amp; servers</button>
+  <button class="t" data-tab="services">3 · Services</button>
+  <button class="t" data-tab="envs">4 · Environments</button>
+  <button class="t" data-tab="cx">5 · Complexity</button>
+  <button class="t" data-tab="team">6 · Team &amp; effort</button>
+  <button class="t" data-tab="phases">7 · Phase drill-down</button>
+  <span class="spacer"></span>
+  <span class="small muted">Stack:</span>
+  <div class="seg" id="langSeg">
+    <button data-l="go" class="active">All Go</button><button data-l="gocpp">Go + C++</button><button data-l="gorust">Go + Rust</button><button data-l="rust">All Rust</button>
+  </div>
+</nav>
+<main>
+
+<section class="tab active" id="tab-overview">
+  <h2>What we're looking at</h2>
+  <div class="metrics" id="summary"></div>
+  <div class="callout warn small" id="langNote"></div>
+  <h3>Timeline <span class="est">durations are estimates</span></h3>
+  <div class="legend">
+    <span><i style="background:var(--p0)"></i>Phase 0</span><span><i style="background:var(--p1)"></i>Phase 1</span><span><i style="background:var(--p2)"></i>Phase 2</span><span><i style="background:var(--p3)"></i>Phase 3</span><span><i style="background:var(--p4)"></i>Phase 4</span>
+    <span><i style="background:repeating-linear-gradient(45deg,#ffd166 0 3px,transparent 3px 6px);border:1px solid #ffd166"></i>UAT / exchange mock / approval (to verify)</span>
+    <span><i style="border:2px solid var(--crit)"></i>Critical path</span>
+    <span>◆ milestone</span><span>→ dependency</span>
+  </div>
+  <div class="toolbar">
+    <label class="small muted"><input type="checkbox" id="showDeps" checked> Dependency arrows</label>
+    <label class="small muted"><input type="checkbox" id="critOnly"> Critical path only</label>
+  </div>
+  <div class="wrap"><svg id="gantt"></svg></div>
+  <div class="small muted" id="barInfo" style="margin-top:6px">Click a bar for details.</div>
+  <h3>System state at a month</h3>
+  <div class="slider"><span class="small muted">Month</span><input type="range" id="month" min="0" max="22" step="0.5" value="8"><b id="monthLbl" style="font-family:var(--mono)"></b></div>
+  <div class="grid2">
+    <div class="card"><b class="small muted">ACTIVE WORK</b><div id="stWork" class="chips" style="margin-top:6px"></div><b class="small muted" style="display:block;margin-top:12px">SITES</b><div id="stSites" class="chips" style="margin-top:6px"></div></div>
+    <div class="card"><b class="small muted">SERVERS INSTALLED <span class="est">estimate</span></b><div id="stServers" style="margin-top:6px"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><b class="small muted">SERVICES</b> <span class="small"><span class="chip live">live in production</span> <span class="chip build">in build / test</span> <span class="chip off">not started</span></span><div id="stSvc" class="chips" style="margin-top:8px"></div></div>
+</section>
+
+<section class="tab" id="tab-infra">
+  <h2>Sites, servers and network by phase</h2>
+  <p class="muted small" style="margin-top:0">Server counts and specs are indicative estimates for sizing conversations, not a bill of materials. Real counts depend on benchmarks, exchange session limits and vendor choices. NIC names are examples of the class of hardware.</p>
+  <div class="toolbar"><span class="small muted">At end of:</span><div class="seg" id="infraSeg"></div></div>
+  <div class="wrap"><svg id="topo" viewBox="0 0 1180 430"></svg></div>
+  <div class="metrics" id="infraTotals"></div>
+  <div class="sites" id="sites"></div>
+</section>
+
+<section class="tab" id="tab-services">
+  <h2>Services catalog</h2>
+  <div class="toolbar">
+    <input class="search" id="svcSearch" placeholder="Search services, deps, codebase…">
+    <select id="svcPhase"><option value="9">All phases</option><option value="0">Phase 0</option><option value="1">Phase 1</option><option value="2">Phase 2</option><option value="3">Phase 3</option><option value="4">Phase 4</option></select>
+    <select id="svcTag"><option value="">Any focus</option><option value="throughput">Throughput</option><option value="latency">Latency</option><option value="state">State / consistency</option><option value="reg">Regulatory</option><option value="dr">Availability / DR</option></select>
+    <select id="svcWhere"><option value="">Anywhere</option><option value="bm">Bare metal (DC/DR)</option><option value="colo">Co-lo bare metal</option><option value="k8s">Kubernetes</option></select>
+    <span class="small muted" id="svcCount"></span>
+  </div>
+  <div class="legend" id="tagLegend"></div>
+  <div class="tablewrap" style="max-height:520px;overflow:auto"><table id="svcTable"></table></div>
+  <h3>Dependency graph <span class="small muted">(arrows = calls / sends data to; click a node)</span></h3>
+  <div class="toolbar"><span class="small muted">Show services up to:</span><div class="seg" id="depSeg"></div></div>
+  <div class="wrap"><svg id="dep" viewBox="0 0 1200 600"></svg></div>
+  <div class="card panelbox" id="svcDetail"><span class="muted small">Select a service in the table or graph.</span></div>
+</section>
+
+<section class="tab" id="tab-envs">
+  <h2>Environments</h2>
+  <p class="muted small" style="margin-top:0">When each environment is needed and what runs in it. Exchange test and mock access is arranged with NSE/BSE (process and schedule: to verify).</p>
+  <div class="wrap" style="padding:12px"><svg id="envGantt" viewBox="0 0 1180 330" style="width:100%;min-width:900px"></svg></div>
+  <div class="tablewrap" style="margin-top:12px"><table id="envTable"></table></div>
+</section>
+
+<section class="tab" id="tab-cx">
+  <h2>How complexity grows</h2>
+  <div class="toolbar"><span class="small muted">At end of:</span><div class="seg" id="cxSeg"></div></div>
+  <div class="metrics" id="cxMetrics"></div>
+  <div class="grid2">
+    <div class="card"><b>Growth by phase <span class="est">estimates</span></b><div id="cxBars" class="bars" style="margin-top:8px"></div></div>
+    <div class="card"><b>Servers by site <span class="est">estimates</span></b><div class="legend" id="siteLegend"></div><div id="srvBars" class="bars"></div></div>
+  </div>
+  <h3>Complexity heatmap by component <span class="small muted">(1 low – 5 very high; engineering judgement)</span></h3>
+  <div class="tablewrap"><table id="heat" class="heat"></table></div>
+  <h3>Top risks to the timeline</h3>
+  <div class="tablewrap"><table id="riskTable"></table></div>
+</section>
+
+<section class="tab" id="tab-team">
+  <h2>Team and effort per phase <span class="est">estimates</span></h2>
+  <div class="toolbar"><div class="seg" id="teamSeg"><button data-m="conv" class="active">Conventional team (Go plan)</button><button data-m="agents">Human + AI agents</button></div></div>
+  <div class="card"><div id="teamBars" class="bars"></div></div>
+  <div class="tablewrap" style="margin-top:12px"><table id="teamTable"></table></div>
+  <div class="callout small" id="teamLang"></div>
+</section>
+
+<section class="tab" id="tab-phases">
+  <h2>Phase drill-down</h2>
+  <div class="phasebtns" id="phaseBtns"></div>
+  <div id="phaseBody"></div>
+</section>
+</main>
+<footer>All counts, specs, team sizes and durations are estimates for planning. Regulatory and exchange steps (approvals, empanelment, mock trading, algo registration, co-lo allocation, DR and glitch reporting) are marked "to verify" with NSE, BSE, the clearing corporations and the compliance officer. Based on the architecture Page, the Go phased plan Page and the agent-team page.</footer>
+<script>
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function ul(a){return '<ul class="clean">'+a.map(function(x){return "<li>"+vfy(esc(x))+"</li>";}).join("")+"</ul>";}
+function vfy(s){return s.replace(/\(to verify\)|to verify/g,'<span class="verify">to verify</span>');}
+var NS="http://www.w3.org/2000/svg";
+function el(n,a,p){var x=document.createElementNS(NS,n);for(var k in a)x.setAttribute(k,a[k]);if(p)p.appendChild(x);return x;}
+function txt(p,x,y,s,cls,extra){var t=el("text",Object.assign({x:x,y:y,class:cls||"gl"},extra||{}),p);t.textContent=s;return t;}
+function fm(m){return "M"+(Math.round(m*10)/10);}
+var PC=["#22c1a5","#4f8cff","#b388ff","#f5a524","#34d399"];
+var CATS={throughput:["T","#ff8a3d","Throughput hot spot"],latency:["L","#ff4d6d","Latency-critical"],state:["S","#b388ff","Consistency / state"],reg:["R","#3fa9ff","Regulatory / compliance"],dr:["D","#34d399","Availability / DR"]};
+function tagHtml(t){var c=CATS[t];return '<span class="tg" title="'+c[2]+'" style="background:'+c[1]+'">'+c[0]+'</span>';}
+
+/* ================= LANGUAGE OPTIONS ================= */
+var LANG={
+ go:{name:"All Go",fast:"Go",core:"Go",colo:"≤ 30 µs p99, ≤ 100 µs p99.9 (target)",fix:"< 250 µs p99 (target)",retail:"< 3 ms (target)",p3:0,scale:1,
+   team:"Go engineers throughout (2 with low-latency background), Linux/NIC performance engineers for co-lo.",
+   repos:"3 repos: platform (Go monorepo), ui, infra",
+   note:"Base plan. One rule implementation shared by the broker path and the co-lo engine. Go's GC makes sub-5 µs co-lo unrealistic, so the co-lo target is relaxed; a later C++/Rust rewrite of the co-lo send path and feed decoders is the escape hatch if Phase 3 measurements miss."},
+ gocpp:{name:"Go + C++",fast:"C++",core:"Go",colo:"< 5 µs p99 (target)",fix:"< 250 µs p99 (target)",retail:"< 3 ms (target)",p3:1.5,scale:1,
+   team:"Go team for the platform plus 2–3 experienced C++ low-latency engineers for co-lo (largest HFT talent pool in India).",
+   repos:"4 repos: platform (Go), fastpath (C++), ui, infra; shared SBE schemas and golden rule vectors",
+   note:"C++ for the co-lo engine, feed handlers and co-lo journal. Two rule implementations must stay identical (shared golden vectors, sanitizer gates). Phase 3 is estimated 1–2 months longer for the second implementation, parity testing and hiring."},
+ gorust:{name:"Go + Rust",fast:"Rust",core:"Go",colo:"< 5 µs p99 (target)",fix:"< 250 µs p99 (target)",retail:"< 3 ms (target)",p3:1.5,scale:1,
+   team:"Go team for the platform plus 2–3 Rust engineers (scarcer in India) for co-lo; unsafe code for kernel bypass reviewed by humans.",
+   repos:"4 repos: platform (Go), fastpath (Rust), ui, infra; shared schemas and golden vectors",
+   note:"Rust for the co-lo path gives C++-class latency with memory and data-race safety, useful for agent-written code. Two rule implementations; Phase 3 estimated 1–2 months longer."},
+ rust:{name:"All Rust",fast:"Rust",core:"Rust",colo:"< 5 µs p99 (target)",fix:"< 150–250 µs p99 (target)",retail:"< 3 ms (target)",p3:0,scale:1.1,
+   team:"Rust engineers throughout; hardest hiring in India and a steeper onboarding curve; reviewers must be strong in Rust.",
+   repos:"3 repos: platform (Rust workspace), ui, infra",
+   note:"One rule implementation and one toolchain, with the fastest co-lo path. Glue, back-office and integration services are slower to build, so the whole plan is estimated about 10% longer (roughly 21–22 months)."}
+};
+var lang="go";
+
+/* ================= PHASES ================= */
+var PH=[
+ {n:"Phase 0",t:"Foundations",s:0,e:2.5,live:null,
+  goals:"Build what is expensive to change later: event journal and sequencer, message schemas, rule interface and limit hierarchy, contract master, idempotent order IDs, exchange simulator, replay harness, perf lab and CI gates.",
+  deliv:["seqd (journal + sequencer) with hot-standby replication","rmsd skeleton, rule interface, limit hierarchy model","refdata loaders (contract master, SPAN, VaR/ELM, bands, freeze qty)","exsim exchange simulator and deterministic replay harness","SBE + protobuf schemas, CI gates (allocation, fuzz, replay, latency)"],
+  exit:["Replaying a recorded day reproduces identical state","200k orders/sec through seqd → stub rmsd in the lab (target), zero steady-state allocations","Standby takes over with no journaled event lost"],
+  deploy:"Dev on Kubernetes; perf lab on bare metal with prod tuning (isolcpus, nohz_full, IRQ affinity). No production.",
+  cadence:"Continuous integration; weekly lab builds."},
+ {n:"Phase 1",t:"NSE cash, retail tier",s:2,e:7.5,live:7.5,
+  goals:"First regulated product: retail equity cash on NSE with client-level margin and collateral, retail algo framework, kill switches, drop copy, back-office and audit feeds. Primary DC and a warm DR site.",
+  deliv:["gw-retail, auth, oms-retail, notify","rmsd: cash margin max(VaR+ELM, 20%), collateral, positions, MTM","xgw NSE CM (NNF), mdfeed snapshot, dropcopy","console-api + risk console UI, client web/mobile","journal-bridge → Kafka, backoffice-adapter, audit-archiver","Primary DC and DR hardware, leased lines, PTP, security stack"],
+  exit:["NSE approval of NNF software and connectivity (to verify)","Peak-margin reconciliation matches clearing snapshots for 10 consecutive sessions","Retail p99 < 3 ms gateway-in to exchange-out (target)","DR switchover tested in a mock session"],
+  deploy:"Hot path on tuned bare metal in active/standby pairs (Ansible + systemd, immutable binaries). oms-retail, console-api, dropcopy, bridge, back office, audit on Kubernetes. DR warm with async journal replication.",
+  cadence:"Weekly UAT drops before go-live; after go-live, hot-path releases fortnightly on weekends (blue-green), downstream weekly (canary). No hot-path releases on expiry days."},
+ {n:"Phase 2",t:"NSE F&O + institutional / FIX",s:5.5,e:11.5,live:11.5,
+  goals:"NSE F&O and institutional flow: SPAN + exposure margin, option premium, expiry-day extra ELM, MWPL ban list, intraday index FutEq budgets, auto square-off, FIX gateway, client drop copies, surveillance.",
+  deliv:["rmsd F&O: SPAN scenarios, exposure, extra ELM, premium blocking, FutEq delta","aggregator (budgets for firm/segment/FutEq limits), sqoff engine","gw-fix with client drop copy","xgw NSE FO","surveillance (OTR, self-trade, spoofing) on ClickHouse","dealer terminal UI"],
+  exit:["F&O exchange approval (to verify)","SPAN matches clearing margin files to the paisa over a 30-day back-test","FutEq monitoring matches exchange snapshots","FIX p99 < 250 µs (target)"],
+  deploy:"More rmsd shard pairs (config change). gw-fix and aggregator on bare metal; surveillance and ClickHouse on Kubernetes / DB hosts.",
+  cadence:"Fortnightly hot-path releases outside market hours; expiry-day replay in the perf lab before every release."},
+ {n:"Phase 3",t:"NSE co-lo fast tier",s:9.5,e:15.5,live:15.5,
+  goals:"Fast tier in NSE co-location for prop and algo/HFT: strategy-adjacent engine with inline risk (same rules), TBT feed handler, OTR/OPS budgets per algo ID, loop detection, async co-lo journal.",
+  deliv:["colo-engine (rings, inline risk, NNF send)","mdfeed-tbt (multicast decode, books, gap recovery)","colo-journal (async local journal + replication to DC)","Co-lo rack, cross-connects, PTP, wire capture","Algo registrations (to verify)"],
+  exit:["Co-lo latency target met by wire capture (target depends on stack option)","Zero GC cycles per session (Go option) / no allocation regressions","Budget rebalancing with DC proven; fail closed on link loss","Algo approvals complete (to verify)"],
+  deploy:"Tuned bare metal in co-lo only; Ansible, immutable binaries; never Kubernetes.",
+  cadence:"Monthly co-lo releases, weekends only, with rollback binary staged."},
+ {n:"Phase 4",t:"BSE, BSE co-lo, DR hardening",s:13,e:19.5,live:19.5,
+  goals:"BSE cash and derivatives (ETI, EOBI), NSE/BSE smart routing for cash, BSE co-lo, DR promoted to live-standby with drills and chaos tests.",
+  deliv:["xgw BSE (ETI) and BSE drop copy","mdfeed-eobi and colo-engine in BSE co-lo","Smart order routing in oms-retail","DR live-standby with exchange sessions logged in","Chaos tests, DR drills, glitch-framework reporting automation"],
+  exit:["BSE approvals (to verify)","DR switchover within 30 min target RTO, RPO seconds (regulatory ceiling to verify)","Glitch-framework reporting automated (to verify)"],
+  deploy:"BSE co-lo reuses NSE co-lo playbooks. DR moves from warm to live-standby.",
+  cadence:"One release train for both exchanges: fortnightly hot path, weekly downstream, monthly co-lo."}
+];
+
+/* ================= WORKSTREAMS ================= */
+var WS=[
+ {id:"a0",p:0,n:"Architecture decisions & schemas",s:0,e:1,k:"b"},
+ {id:"a1",p:0,n:"Journal + sequencer (seqd)",s:0.5,e:2.5,k:"b",c:1,d:["a0"]},
+ {id:"a2",p:0,n:"Rule interface, limits, refdata",s:0.5,e:2.5,k:"b",d:["a0"]},
+ {id:"a3",p:0,n:"Exchange simulator + replay",s:0.5,e:2.5,k:"b",c:1},
+ {id:"a4",p:0,n:"Perf lab + CI gates",s:0,e:2,k:"b"},
+ {id:"b0",p:1,n:"DC + DR hardware, leased lines",s:1,e:4,k:"b"},
+ {id:"b1",p:1,n:"Retail gateway + OMS + auth",s:2,e:5.5,k:"b",d:["a1"]},
+ {id:"b2",p:1,n:"Cash RMS, collateral, algo framework",s:2.5,e:6,k:"b",c:1,d:["a1","a2"]},
+ {id:"b3",p:1,n:"NSE CM gateway (NNF) + drop copy",s:2.5,e:5.5,k:"b",d:["a3"]},
+ {id:"b4",p:1,n:"Back office, audit, console, Kafka",s:3,e:6.5,k:"b"},
+ {id:"b5",p:1,n:"UAT + NSE test environment",s:6,e:7,k:"u",c:1,d:["b1","b2","b3","b4","b0"]},
+ {id:"b6",p:1,n:"NSE mock + approval (to verify)",s:6.75,e:7.5,k:"u",c:1,d:["b5"]},
+ {id:"c1",p:2,n:"SPAN / exposure margin engine",s:5.5,e:9.5,k:"b",c:1,d:["b2"]},
+ {id:"c2",p:2,n:"FutEq budgets, aggregator, square-off",s:6.5,e:10,k:"b",d:["b2"]},
+ {id:"c3",p:2,n:"FIX gateway + client drop copy",s:6,e:9,k:"b"},
+ {id:"c4",p:2,n:"NSE F&O gateway",s:6,e:8.5,k:"b",d:["b3"]},
+ {id:"c5",p:2,n:"Surveillance + OTR",s:7,e:10.5,k:"b"},
+ {id:"c6",p:2,n:"UAT + golden-file month",s:9.5,e:10.75,k:"u",c:1,d:["c1","c2","c3","c4","b6"]},
+ {id:"c7",p:2,n:"F&O mock + approval (to verify)",s:10.5,e:11.5,k:"u",c:1,d:["c6"]},
+ {id:"d1",p:3,n:"NSE co-lo rack, cross-connects (lead time to verify)",s:9.5,e:12.5,k:"b"},
+ {id:"d2",p:3,n:"colo-engine + inline risk",s:10,e:13.5,k:"b",f:1,d:["c2"]},
+ {id:"d3",p:3,n:"TBT feed handler",s:10,e:13,k:"b",f:1},
+ {id:"d4",p:3,n:"Tuning + latency validation on real hardware",s:12.5,e:14.5,k:"b",f:1,d:["d1","d2","d3"]},
+ {id:"d5",p:3,n:"Algo registration + mock (to verify)",s:14,e:15.5,k:"u",f:1,d:["d4"]},
+ {id:"e1",p:4,n:"BSE ETI gateway + EOBI",s:13,e:16.5,k:"b"},
+ {id:"e2",p:4,n:"NSE/BSE smart routing",s:14.5,e:17,k:"b",d:["e1"]},
+ {id:"e3",p:4,n:"DR live-standby build",s:13.5,e:17.5,k:"b",c:1,d:["c7"]},
+ {id:"e4",p:4,n:"BSE co-lo + colo-engine (BSE)",s:15,e:18,k:"b",f:1,d:["d4"]},
+ {id:"e5",p:4,n:"Chaos tests + DR drills",s:17,e:19,k:"u",c:1,d:["e3"]},
+ {id:"e6",p:4,n:"BSE approvals + mock (to verify)",s:17.5,e:19.5,k:"u",c:1,d:["e1","e5"]},
+ {id:"e7",p:4,n:"BSE co-lo algo mock + go-live (to verify)",s:18,e:19.5,k:"u",f:1,d:["e4"]}
+];
+var MS=[
+ {m:2.5,n:"Foundations done"},{m:7,n:"First DR drill"},{m:7.5,n:"Go-live: NSE cash retail"},{m:10.5,n:"DR drill"},{m:11.5,n:"Go-live: NSE F&O + FIX"},
+ {m:13.5,n:"DR drill"},{m:15.5,n:"Go-live: NSE co-lo",f:1},{m:16.5,n:"DR drill"},{m:19.5,n:"Go-live: BSE + all 4 sites",f:2}
+];
+function adj(s,f,isEnd){ // language adjustment of a month
+  var L=LANG[lang],v=s;
+  if(L.scale!==1)v=s*L.scale;
+  if(L.p3&&f)v=v+(isEnd?L.p3:L.p3*0.5);
+  return Math.round(v*4)/4;
+}
+function wsS(w){return adj(w.s,w.f,false);}function wsE(w){return adj(w.e,w.f,true);}
+function msM(m){if(m.f===1)return adj(m.m,1,true);if(m.f===2)return totalMonths();return adj(m.m,0,true);}
+function totalMonths(){var mx=0;WS.forEach(function(w){mx=Math.max(mx,wsE(w));});return mx;}
+function phaseLive(i){var p=PH[i];if(p.live===null)return null;if(i===3)return adj(15.5,1,true);if(i===4)return totalMonths();return adj(p.live,0,true);}
+
+/* ================= SERVERS ================= */
+var SITES=[
+ {id:"lab",n:"Perf lab + CI",sub:"Bare-metal lab matching prod tuning; CI runners",inst:[0.5,4,8,12.5,16]},
+ {id:"dc",n:"Primary DC",sub:"Broker path, downstream, exchange leased lines",inst:[99,4,8,12.5,16]},
+ {id:"dr",n:"DR site",sub:"Warm in P1–P3, live-standby in P4 (different seismic zone, to verify)",inst:[99,4,8,12.5,16]},
+ {id:"nse",n:"NSE co-location",sub:"Fast tier, TBT multicast, co-lo LAN",inst:[99,99,99,12.5,16]},
+ {id:"bse",n:"BSE co-location",sub:"Fast tier, EOBI, co-lo LAN",inst:[99,99,99,99,16]}
+];
+var SG=[
+ {site:"lab",n:"Perf lab, simulator, load generators, CI runners",c:[6,8,10,12,12],spec:"2× 24–32-core, 256 GB, NVMe",nic:"25 GbE low-latency NICs matching prod",red:"none (test)"},
+ {site:"dc",n:"Order-entry gateway hosts (gw-retail order path, gw-fix)",c:[0,4,6,6,8],spec:"2× 32-core, 256 GB",nic:"2× 25 GbE (e.g. Mellanox ConnectX-6/7)",red:"N+1 active/active behind L4 balancers",op:1},
+ {site:"dc",n:"Sequencer / journal cluster (seqd)",c:[0,3,6,6,6],spec:"2× 24-core high-clock, 256 GB, 4× NVMe",nic:"2× 25 GbE low-latency (e.g. Solarflare X2/X3)",red:"leader + hot standby + witness per shard group",op:1},
+ {site:"dc",n:"Risk shard hosts (rmsd + position/margin)",c:[0,4,8,8,10],spec:"2× 32-core high-clock, 512 GB",nic:"2× 25 GbE low-latency",red:"active/standby pairs",op:1},
+ {site:"dc",n:"Exchange gateway hosts (xgw)",c:[0,2,4,4,6],spec:"1× 16-core high-clock, 128 GB",nic:"2× 10/25 GbE (e.g. Solarflare) to leased lines",red:"active/standby per exchange segment",op:1},
+ {site:"dc",n:"Control plane (aggregator, refdata replicas)",c:[0,0,2,2,2],spec:"1× 16-core, 128 GB",nic:"2× 25 GbE",red:"pair",op:1},
+ {site:"dc",n:"Market data hosts (mdfeed snapshot)",c:[0,2,2,2,2],spec:"1× 24-core, 256 GB",nic:"2× 25 GbE",red:"pair",op:1},
+ {site:"dc",n:"Kubernetes nodes (downstream + edge pods)",c:[0,9,12,12,15],spec:"2× 32-core, 256 GB (3 smaller control-plane nodes)",nic:"2× 25 GbE",red:"spread across racks"},
+ {site:"dc",n:"Kafka / NATS brokers",c:[0,3,5,5,5],spec:"1× 24-core, 128 GB, 6× NVMe",nic:"2× 25 GbE",red:"replication factor 3"},
+ {site:"dc",n:"Databases (Postgres HA, ClickHouse)",c:[0,2,5,5,5],spec:"2× 24-core, 512 GB, NVMe RAID",nic:"2× 25 GbE",red:"primary + sync replica; 3-node ClickHouse from P2"},
+ {site:"dc",n:"Object storage (WORM audit, archives)",c:[0,3,3,4,4],spec:"1× 16-core, 128 GB, dense disk",nic:"2× 25 GbE",red:"erasure-coded, object lock"},
+ {site:"dc",n:"Observability (metrics, logs, traces, wire capture)",c:[0,3,4,5,5],spec:"1× 24-core, 256 GB, NVMe",nic:"2× 25 GbE + capture taps",red:"pair + capture appliance"},
+ {site:"dc",n:"Security (bastion, secrets vault, IdP, SIEM collector)",c:[0,4,4,4,4],spec:"1× 16-core, 64–128 GB",nic:"2× 10 GbE",red:"HA pairs"},
+ {site:"dc",n:"Network: low-latency switches, firewalls, PTP grandmaster, leased-line routers",c:[0,8,8,9,11],spec:"—",nic:"diverse leased lines per exchange",red:"pairs everywhere",net:1},
+ {site:"dr",n:"Order-path mirror (gw, seqd, rmsd, xgw)",c:[0,8,12,12,30],spec:"same as primary",nic:"same as primary",red:"warm (P1–P3) → live-standby (P4)",op:1},
+ {site:"dr",n:"Support mirror (k8s, Kafka, DB, storage, monitoring, security)",c:[0,12,16,16,24],spec:"same as primary",nic:"same as primary",red:"async replication from primary"},
+ {site:"dr",n:"Network (switches, firewalls, PTP, leased lines)",c:[0,6,6,6,9],spec:"—",nic:"separate leased lines",red:"pairs",net:1},
+ {site:"nse",n:"colo-engine hosts",c:[0,0,0,4,4],spec:"1× 16–24-core high-clock (all-core turbo), 128–256 GB",nic:"kernel-bypass-capable NIC (e.g. AMD Solarflare X2/X3); FPGA optional later",red:"active/standby per strategy group",op:1},
+ {site:"nse",n:"mdfeed-tbt hosts",c:[0,0,0,2,2],spec:"1× 16-core high-clock, 128 GB",nic:"kernel-bypass NIC, multicast",red:"A/B feed arbitration, pair",op:1},
+ {site:"nse",n:"colo-journal, capture, management",c:[0,0,0,2,2],spec:"1× 16-core, 128 GB, NVMe",nic:"25 GbE + capture",red:"pair"},
+ {site:"nse",n:"Network (L1/low-latency switches, PTP, cross-connects)",c:[0,0,0,4,4],spec:"—",nic:"co-lo LAN, 10 GbE handoff",red:"pairs",net:1},
+ {site:"bse",n:"colo-engine hosts",c:[0,0,0,0,2],spec:"as NSE co-lo",nic:"kernel-bypass-capable NIC",red:"active/standby",op:1},
+ {site:"bse",n:"mdfeed-eobi hosts",c:[0,0,0,0,2],spec:"as NSE co-lo",nic:"kernel-bypass NIC, multicast",red:"pair",op:1},
+ {site:"bse",n:"colo-journal, capture, management",c:[0,0,0,0,2],spec:"as NSE co-lo",nic:"25 GbE",red:"pair"},
+ {site:"bse",n:"Network (switches, PTP, cross-connects)",c:[0,0,0,0,4],spec:"—",nic:"co-lo LAN",red:"pairs",net:1}
+];
+function siteServers(site,pi){var s=0,n=0;SG.forEach(function(g){if(g.site!==site)return;if(g.net)n+=g.c[pi];else s+=g.c[pi];});return {s:s,n:n};}
+function totalServers(pi,incLab){var t=0,n=0;SITES.forEach(function(st){if(st.id==="lab"&&!incLab)return;var x=siteServers(st.id,pi);t+=x.s;n+=x.n;});return {s:t,n:n};}
+function phaseAtMonthInstalled(m){var k=-1;for(var i=0;i<5;i++){if(m>=PH_INST[i])k=i;}return k;}
+var PH_INST=[0.5,4,8,12.5,16];
+
+/* ================= SERVICES ================= */
+var SV=[
+ {id:"ui-web",n:"Client web / mobile apps",cb:"ui",p:1,w:"k8s",sites:"DC, DR (+CDN)",inst:"autoscaled",to:["gw-retail"],tags:["throughput"],L:0,d:"Retail trading apps over WebSocket."},
+ {id:"ui-console",n:"Risk console UI",cb:"ui",p:1,w:"k8s",sites:"DC, DR",inst:"2+",to:["console-api"],tags:["reg"],L:0,d:"Limits, exposure, kill switches, square-off queue; maker-checker."},
+ {id:"ui-dealer",n:"Dealer terminal",cb:"ui",p:2,w:"k8s",sites:"DC, DR",inst:"2+",to:["console-api","gw-retail"],tags:[],L:0,d:"Institutional and dealer blotters, order entry."},
+ {id:"auth",n:"auth (OAuth + 2FA, API keys, static IP)",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"3",to:[],tags:["reg"],L:1,d:"Identity for clients and API vendors per the retail algo framework."},
+ {id:"gw-retail",n:"gw-retail (REST/WS gateway)",cb:"platform",p:1,w:"bm",sites:"DC, DR",inst:"4 → 8 hosts",to:["auth","oms-retail"],tags:["throughput","reg"],L:1,d:"Session, rate limits, 10 OPS meter, algo-ID tagging, JSON → SBE."},
+ {id:"gw-fix",n:"gw-fix (FIX 4.2/4.4)",cb:"platform",p:2,w:"bm",sites:"DC, DR",inst:"2 pairs",to:["seqd"],tags:["latency","reg"],L:1,d:"Institutional and DMA sessions, client drop copy."},
+ {id:"console-api",n:"console-api",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"3",to:["seqd","auth"],tags:["reg"],L:1,d:"Risk console backend; limit changes and kills are sequenced commands."},
+ {id:"notify",n:"notify (SMS, email, push)",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"3",to:[],tags:["reg"],L:6,d:"Margin calls, square-off and trade alerts to clients."},
+ {id:"oms-retail",n:"oms-retail",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"6 → 12 pods",to:["seqd","refdata"],tags:["throughput"],L:2,d:"Products, AMO, GTT, baskets, freeze slicing; NSE/BSE routing from P4."},
+ {id:"aggregator",n:"aggregator (limit budgets)",cb:"platform",p:2,w:"bm",sites:"DC, DR",inst:"pair",to:["rmsd","colo-engine"],tags:["state","reg"],L:2,d:"Splits firm, segment and index FutEq limits into per-shard budgets."},
+ {id:"mdfeed",n:"mdfeed (snapshot)",cb:"platform",p:1,w:"bm",sites:"DC, DR",inst:"pair",to:["rmsd","gw-retail"],tags:["throughput"],L:2,d:"Market data for MTM, price checks and retail quotes."},
+ {id:"mdfeed-tbt",n:"mdfeed-tbt",cb:"fast",p:3,w:"colo",sites:"NSE co-lo",inst:"pair",to:["colo-engine"],tags:["latency","throughput"],L:2,d:"NSE TBT multicast decode, books, gap recovery."},
+ {id:"mdfeed-eobi",n:"mdfeed-eobi",cb:"fast",p:4,w:"colo",sites:"BSE co-lo",inst:"pair",to:["colo-engine"],tags:["latency","throughput"],L:2,d:"BSE EOBI decode (co-lo only)."},
+ {id:"seqd",n:"seqd (sequencer + journal)",cb:"platform",p:0,w:"bm",sites:"DC, DR",inst:"3 → 6 hosts",to:["rmsd","journal-bridge"],tags:["state","throughput","dr"],L:3,d:"Total order per shard group, replicated journal = source of truth."},
+ {id:"refdata",n:"refdata (contract master, risk files)",cb:"platform",p:0,w:"k8s",sites:"DC, DR + co-lo replicas",inst:"2 + replicas",to:[],tags:["state","reg"],L:3,d:"Contract master, lot/freeze, bands, SPAN, VaR/ELM, ban list."},
+ {id:"colo-engine",n:"colo-engine (fast path)",cb:"fast",p:3,w:"colo",sites:"NSE co-lo, BSE co-lo",inst:"4 + 2 hosts",to:["colo-journal","xgw"],tags:["latency","reg","state"],L:3,d:"Strategy rings, inline risk (same rules), exchange send."},
+ {id:"rmsd",n:"rmsd (risk shards + margin)",cb:"platform",p:0,w:"bm",sites:"DC, DR",inst:"16 → 32 shards on 4 → 10 hosts",to:["xgw","refdata"],tags:["latency","throughput","state","reg"],L:4,d:"Pre-trade checks, margin, positions, MTM, square-off."},
+ {id:"colo-journal",n:"colo-journal",cb:"fast",p:3,w:"colo",sites:"NSE co-lo, BSE co-lo",inst:"pair per site",to:["journal-bridge"],tags:["state","dr"],L:4,d:"Async local journal, replicated to the DC."},
+ {id:"dropcopy",n:"dropcopy (reconciliation)",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"2",to:["seqd","console-api"],tags:["state","reg"],L:4,d:"Independent fills vs journal; alerts within seconds."},
+ {id:"xgw",n:"xgw (NSE NNF / BSE ETI)",cb:"platform",p:1,w:"bm",sites:"DC, DR",inst:"pair per segment: 2 → 6",to:["dropcopy"],tags:["latency","reg","dr"],L:5,d:"Exchange protocol gateways, session pools, throttles."},
+ {id:"journal-bridge",n:"journal-bridge → Kafka",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"3",to:["surveillance","backoffice","audit","notify"],tags:["throughput"],L:5,d:"Fans the journal out to downstream consumers."},
+ {id:"exsim",n:"exsim (exchange simulator)",cb:"platform",p:0,w:"k8s",sites:"Test envs only",inst:"per env",to:[],tags:[],L:5,d:"Speaks NNF/ETI; used by CI, perf lab and UAT."},
+ {id:"surveillance",n:"surveillance",cb:"platform",p:2,w:"k8s",sites:"DC, DR",inst:"3 + ClickHouse",to:[],tags:["reg"],L:6,d:"OTR by algo ID, self-trade, spoofing alerts."},
+ {id:"backoffice",n:"backoffice-adapter",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"2",to:[],tags:["reg","state"],L:6,d:"Contract notes, collateral and peak-margin reporting, funds upstreaming."},
+ {id:"audit",n:"audit-archiver",cb:"platform",p:1,w:"k8s",sites:"DC, DR",inst:"2",to:[],tags:["reg","dr"],L:6,d:"WORM audit store with ns timestamps."}
+];
+var SMAP={};SV.forEach(function(s){SMAP[s.id]=s;});
+function svcLang(s){var L=LANG[lang];if(s.cb==="ui")return "TypeScript";if(s.cb==="fast")return L.fast;return L.core;}
+function svcCodebase(s){if(s.cb==="ui")return "ui";if(s.cb==="fast")return (lang==="gocpp"||lang==="gorust")?"fastpath":"platform";return "platform";}
+function svcLive(s){if(s.p===0)return phaseLive(1);return phaseLive(s.p);}
+function svcStart(s){var w=WS.filter(function(x){return x.p===s.p;});var m=99;w.forEach(function(x){m=Math.min(m,wsS(x));});return m;}
+var WHERE={bm:"Bare metal (DC/DR)",colo:"Co-lo bare metal",k8s:"Kubernetes"};
+
+/* ================= INTEGRATIONS / REG / CONNECTIVITY ================= */
+var INTEG=[["NSE CM trading (NNF)",1],["NSE Clearing",1],["Depositories (pledge / collateral)",1],["Banks (funds, upstreaming)",1],["SMS / email / 2FA providers",1],["NSE market data",1],["UCC / KYC uploads (to verify)",1],["NSE F&O trading (NNF)",2],["Institutional FIX counterparties",2],["Custodians / CP codes",2],["NSE co-lo TBT + cross-connects",3],["BSE trading (ETI)",4],["BSE clearing (ICCL)",4],["BSE EOBI / market data",4],["BSE co-lo cross-connects",4]];
+var REG=[["NNF software approval / empanelment (to verify)",1],["Mock trading participation (to verify)",1],["Retail algo framework compliance",1],["Peak and EOD margin reporting",1],["Client collateral and funds reporting",1],["Cyber security audit / CSCRF (to verify)",1],["F&O approval (to verify)",2],["OTR monitoring",2],["Intraday index FutEq monitoring",2],["DMA / institutional approvals (to verify)",2],["Co-lo allocation (to verify)",3],["Algo registration / approval (to verify)",3],["BSE approvals (to verify)",4],["DR drill evidence (to verify)",4],["Glitch-framework reporting (to verify)",4]];
+var CONN=[0,2,4,6,12]; // exchange segment connections across sites (DC+DR+co-lo)
+var CONN_NOTE=["none","NSE CM at DC + DR","NSE CM + FO at DC + DR","+ NSE co-lo (CM, FO)","+ BSE cash/deriv at DC + DR, BSE co-lo, and NSE/BSE drop copy"];
+function cum(list,pi){return list.filter(function(x){return x[1]<=pi;}).length;}
+var TEAM={conv:[[6,8],[14,16],[17,18],[18,21],[18,20]],hum:[[3,4],[4,5],[4,5],[4,5],[4,5]],ag:[[4,6],[6,9],[7,10],[4,7],[6,9]]};
+
+/* ================= SUMMARY ================= */
+function renderSummary(){
+  var tm=totalMonths(),ts=totalServers(4,false),lab=siteServers("lab",4).s;
+  var M=[["≈ "+(Math.round(tm*2)/2)+" months","Total timeline to all 4 sites",1],[SV.length+"","Service types (incl. UIs and simulator)",0],[ts.s+"","Servers in production at peak (DC, DR, 2 co-los)",1],[ts.n+"","Network devices at peak (switches, firewalls, PTP, routers)",1],["4 + lab","Sites: primary DC, DR, NSE co-lo, BSE co-lo",0],[CONN[4]+"","Exchange connection points by Phase 4",0],[INTEG.length+"","External integrations",0],[REG.length+"","Regulatory / exchange checkpoints (most to verify)",0],["5","Phases, with 3 go-lives before the last",0],[lab+"","Perf lab + CI servers",1]];
+  $("summary").innerHTML=M.map(function(m){return '<div class="metric"><div class="v">'+esc(m[0])+'</div><div class="k">'+esc(m[1])+(m[2]?' <span class="est">estimate</span>':'')+'</div></div>';}).join("");
+  var L=LANG[lang];
+  $("langNote").innerHTML='<b>'+esc(L.name)+':</b> '+esc(L.note)+'<br><span class="muted">Co-lo latency '+esc(L.colo)+' · FIX '+esc(L.fix)+' · retail '+esc(L.retail)+' · '+esc(L.repos)+'.</span>';
+}
+
+/* ================= GANTT ================= */
+var gsvg=$("gantt");var LW=290,RW=1180,ROWH=22,TOP=56;
+function X(m,max){return LW+(m/max)*(RW-LW-10);}
+function renderGantt(){
+  while(gsvg.firstChild)gsvg.removeChild(gsvg.firstChild);
+  var max=Math.max(20,Math.ceil(totalMonths()+0.5));
+  var critOnly=$("critOnly").checked,showDeps=$("showDeps").checked;
+  var rows=WS.filter(function(w){return !critOnly||w.c;});
+  var H=TOP+rows.length*ROWH+5*(ROWH+8)+20;
+  gsvg.setAttribute("viewBox","0 0 1190 "+H);
+  var defs=el("defs",{},gsvg);
+  var pat=el("pattern",{id:"hatch",width:"6",height:"6",patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"},defs);
+  el("rect",{width:"6",height:"6",fill:"#3a3320"},pat);el("rect",{width:"3",height:"6",fill:"#ffd166"},pat);
+  var mk=el("marker",{id:"ga",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"6",markerHeight:"6",orient:"auto"},defs);el("path",{d:"M0,0 L10,5 L0,10 z",fill:"#8a97b3"},mk);
+  for(var m=0;m<=max;m++){var x=X(m,max);el("line",{x1:x,x2:x,y1:TOP-14,y2:H-6,stroke:m%3===0?"#2a3550":"#1a2236","stroke-width":"1"},gsvg);if(m%2===0)txt(gsvg,x,TOP-18,"M"+m,"gl",{"text-anchor":"middle"});}
+  // milestones row
+  MS.forEach(function(ms){var x=X(msM(ms),max);var g=el("g",{},gsvg);el("path",{d:"M"+x+","+(TOP-44)+" l6,6 l-6,6 l-6,-6 z",fill:/Go-live/.test(ms.n)?"#34d399":"#8fb6ff"},g);var t=el("title",{},g);t.textContent=fm(msM(ms))+": "+ms.n;});
+  var y=TOP,pos={},lastP=-1;
+  rows.forEach(function(w){
+    if(w.p!==lastP){y+=8;txt(gsvg,8,y+12,PH[w.p].n+" · "+PH[w.p].t,"gh",{fill:PC[w.p]});y+=ROWH;lastP=w.p;}
+    var s=wsS(w),e=wsE(w),x1=X(s,max),x2=X(e,max);
+    txt(gsvg,18,y+14,w.n.length>40?w.n.slice(0,39)+"…":w.n,"gl");
+    var g=el("g",{class:"gbar","data-id":w.id},gsvg);
+    el("rect",{x:x1,y:y+3,width:Math.max(4,x2-x1),height:ROWH-6,rx:"4",fill:w.k==="u"?"url(#hatch)":PC[w.p],"fill-opacity":w.k==="u"?"1":"0.85",stroke:w.c?"#ff4d6d":"none","stroke-width":w.c?"2":"0"},g);
+    var tt=el("title",{},g);tt.textContent=w.n+" ("+fm(s)+"–"+fm(e)+")";
+    g.addEventListener("click",function(){showBar(w);});
+    pos[w.id]={x1:x1,x2:x2,y:y+ROWH/2};y+=ROWH;
+  });
+  if(showDeps){rows.forEach(function(w){(w.d||[]).forEach(function(d){var a=pos[d],b=pos[w.id];if(!a||!b)return;var mx=Math.max(a.x2+6,b.x1-10);
+    el("path",{d:"M"+a.x2+","+a.y+" L"+mx+","+a.y+" L"+mx+","+b.y+" L"+(b.x1-1)+","+b.y,fill:"none",stroke:(WS_C(d)&&w.c)?"#ff4d6d":"#8a97b3","stroke-opacity":"0.75","stroke-width":"1.2","marker-end":"url(#ga)"},gsvg);});});}
+  var mv=parseFloat($("month").value),xm=X(Math.min(mv,max),max);
+  el("line",{x1:xm,x2:xm,y1:TOP-50,y2:H-6,stroke:"#ffffff","stroke-width":"1.5","stroke-dasharray":"4 3"},gsvg);
+  txt(gsvg,xm+4,TOP-36,"you are here: "+fm(mv),"gl",{fill:"#e6ebf5"});
+}
+function WS_C(id){for(var i=0;i<WS.length;i++)if(WS[i].id===id)return WS[i].c;return 0;}
+function showBar(w){var deps=(w.d||[]).map(function(d){for(var i=0;i<WS.length;i++)if(WS[i].id===d)return WS[i].n;return d;});
+  $("barInfo").innerHTML='<b>'+esc(w.n)+'</b> · '+PH[w.p].n+' · '+fm(wsS(w))+' to '+fm(wsE(w))+' <span class="est">estimate</span>'+(w.c?' · <span style="color:#ff4d6d">critical path</span>':'')+(w.k==="u"?' · UAT / exchange step':'')+(deps.length?' · depends on: '+esc(deps.join(", ")):'');}
+
+/* ================= MONTH STATE ================= */
+function renderState(){
+  var m=parseFloat($("month").value);$("monthLbl").textContent=fm(m);
+  var active=WS.filter(function(w){return wsS(w)<=m&&m<wsE(w);});
+  $("stWork").innerHTML=active.length?active.map(function(w){return '<span class="chip build"><i style="background:'+PC[w.p]+'"></i>'+vfy(esc(w.n))+'</span>';}).join(""):'<span class="small muted">No planned build work: steady-state operations.</span>';
+  var k=phaseAtMonthInstalled(m);
+  $("stSites").innerHTML=SITES.map(function(s){var inst=-1;for(var i=0;i<5;i++)if(m>=s.inst[i])inst=i;var liveP={dc:phaseLive(1),dr:phaseLive(1),nse:phaseLive(3),bse:phaseLive(4),lab:0.5}[s.id];var st=inst<0?"off":(m>=liveP?"live":"build");
+    return '<span class="chip '+st+'">'+esc(s.n)+(st==="build"?" (installing / testing)":"")+'</span>';}).join("");
+  var rows=SITES.map(function(s){var cnt=0,net=0;if(k>=0){var x=siteServers(s.id,k);if(m>=s.inst[k]){cnt=x.s;net=x.n;}else{for(var i=k;i>=0;i--){if(m>=s.inst[i]){var y=siteServers(s.id,i);cnt=y.s;net=y.n;break;}}}}
+    return '<div class="srv" style="grid-template-columns:44px 1fr"><div class="n'+(cnt?'':' z')+'">'+cnt+'</div><div>'+esc(s.n)+'<div class="s">'+net+' network devices</div></div></div>';});
+  $("stServers").innerHTML=rows.join("");
+  $("stSvc").innerHTML=SV.map(function(s){var live=svcLive(s),st=svcStart(s);var c=(s.id==="exsim")?(m>=0.5?"live":"off"):(m>=live?"live":(m>=st?"build":"off"));return '<span class="chip '+c+'" title="'+esc(s.d)+'">'+esc(s.id)+'</span>';}).join("");
+}
+
+/* ================= INFRA ================= */
+var infraP=4;
+function segButtons(id,labels,cur,cb){var c=$(id);c.innerHTML="";labels.forEach(function(l,i){var b=document.createElement("button");b.textContent=l;if(i===cur)b.className="active";b.addEventListener("click",function(){Array.prototype.forEach.call(c.children,function(x,j){x.classList.toggle("active",j===i);});cb(i);});c.appendChild(b);});}
+function renderInfra(){
+  var pi=infraP;
+  var ts=totalServers(pi,false),lab=siteServers("lab",pi).s,racks=0;
+  SITES.forEach(function(s){var x=siteServers(s.id,pi);racks+=Math.ceil((x.s+x.n)/16);});
+  var prev=pi>0?totalServers(pi-1,false).s:0;
+  $("infraTotals").innerHTML=[[ts.s,"Production servers",ts.s-prev],[ts.n,"Network devices",null],[lab,"Lab + CI servers",null],[racks,"Racks (≈16 devices/rack)",null],[CONN[pi],"Exchange connection points ("+CONN_NOTE[pi]+")",null]].map(function(m){return '<div class="metric"><div class="v">'+m[0]+(m[2]?' <span class="delta">+'+m[2]+'</span>':'')+'</div><div class="k">'+esc(m[1])+' <span class="est">estimate</span></div></div>';}).join("");
+  $("sites").innerHTML=SITES.map(function(s){var x=siteServers(s.id,pi);var absent=(x.s+x.n)===0;
+    return '<div class="card site'+(absent?' absent':'')+'"><h4>'+esc(s.n)+'</h4><div class="sub">'+vfy(esc(s.sub))+' · '+x.s+' servers, '+x.n+' network devices'+(absent?' · not yet in this phase':'')+'</div>'+
+    SG.filter(function(g){return g.site===s.id;}).map(function(g){var n=g.c[pi],d=pi>0?n-g.c[pi-1]:n;return '<div class="srv"><div class="n'+(n?'':' z')+'">'+n+'</div><div><b style="font-weight:600">'+esc(g.n)+'</b>'+(d>0&&pi>0?' <span class="delta">+'+d+'</span>':'')+(g.op?' <span class="lang" style="background:rgba(255,77,109,.15);color:#ff8fa3">order path</span>':'')+'<div class="s">'+esc(g.spec)+' · '+esc(g.nic)+' · '+esc(g.red)+'</div></div></div>';}).join("")+'</div>';}).join("");
+  renderTopo(pi);
+}
+function renderTopo(pi){
+  var t=$("topo");while(t.firstChild)t.removeChild(t.firstChild);
+  var defs=el("defs",{},t);var mk=el("marker",{id:"ta",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"6",markerHeight:"6",orient:"auto-start-reverse"},defs);el("path",{d:"M0,0 L10,5 L0,10 z",fill:"#8a97b3"},mk);
+  var B={nse:{x:20,y:20,w:250,h:150},bse:{x:20,y:250,w:250,h:150},dc:{x:430,y:20,w:330,h:250},dr:{x:430,y:300,w:330,h:110},exnse:{x:290,y:70,w:110,h:44},exbse:{x:290,y:300,w:110,h:44},lab:{x:900,y:300,w:260,h:110},k8s:{x:900,y:20,w:260,h:250}};
+  function present(id){if(id==="exnse")return pi>=1;if(id==="exbse")return pi>=4;if(id==="k8s")return pi>=1;var x=siteServers(id,pi);return x.s+x.n>0;}
+  function box(id,title,lines,color){var b=B[id],on=present(id);var g=el("g",{opacity:on?"1":"0.25"},t);el("rect",{x:b.x,y:b.y,width:b.w,height:b.h,rx:"12",fill:"#151c2c",stroke:color,"stroke-width":"1.6","stroke-dasharray":on?"":"5 4"},g);txt(g,b.x+12,b.y+20,title,"gh");lines.forEach(function(l,i){txt(g,b.x+12,b.y+40+i*17,l,"gl");});}
+  function link(a,b,label,on,dash){var A=B[a],Bb=B[b];var x1=A.x+A.w,y1=A.y+A.h/2,x2=Bb.x,y2=Bb.y+Bb.h/2;if(A.x>Bb.x){x1=A.x;x2=Bb.x+Bb.w;}if(Math.abs(A.x-Bb.x)<5){x1=A.x+A.w/2;x2=x1;y1=A.y+A.h;y2=Bb.y;}
+    el("path",{d:"M"+x1+","+y1+" L"+x2+","+y2,stroke:on?"#8a97b3":"#2a3550","stroke-width":"1.6",fill:"none","stroke-dasharray":dash?"5 4":"","marker-end":"url(#ta)"},t);txt(t,(x1+x2)/2,(y1+y2)/2-6,label,"gl",{"text-anchor":"middle",fill:on?"#9aa7c0":"#3a4763"});}
+  var dc=siteServers("dc",pi),dr=siteServers("dr",pi),ns=siteServers("nse",pi),bs=siteServers("bse",pi),lb=siteServers("lab",pi);
+  function cnt(site,re){var n=0;SG.forEach(function(g){if(g.site===site&&re.test(g.n))n+=g.c[pi];});return n;}
+  box("nse","NSE co-location",[ns.s+" servers · "+ns.n+" network","colo-engine ×"+cnt("nse",/colo-engine/),"mdfeed-tbt ×"+cnt("nse",/tbt/),"PTP, L1 switches, capture"],"#f5a524");
+  box("bse","BSE co-location",[bs.s+" servers · "+bs.n+" network","colo-engine ×"+cnt("bse",/colo-engine/),"mdfeed-eobi ×"+cnt("bse",/eobi/),"PTP, switches, capture"],"#f5a524");
+  box("exnse","NSE",["CM · F&O"],"#9aa7c0");box("exbse","BSE",["cash · deriv"],"#9aa7c0");
+  box("dc","Primary DC (bare metal order path)",[dc.s+" servers · "+dc.n+" network devices","gateways ×"+cnt("dc",/Order-entry/)+" · seqd ×"+cnt("dc",/Sequencer/)+" · rmsd hosts ×"+cnt("dc",/Risk shard/),"xgw ×"+cnt("dc",/Exchange gateway/)+" · control ×"+cnt("dc",/Control/)+" · mdfeed ×"+cnt("dc",/Market data/),"Kafka/NATS ×"+cnt("dc",/Kafka/)+" · DB ×"+cnt("dc",/Databases/)+" · object store ×"+cnt("dc",/Object/),"observability ×"+cnt("dc",/Observ/)+" · security ×"+cnt("dc",/Security/),"firewalls, low-latency switches, PTP grandmaster","diverse leased lines to "+(pi>=4?"NSE + BSE":"NSE")],"#4f8cff");
+  box("dr","DR site",[dr.s+" servers · "+dr.n+" network devices",pi>=4?"live-standby: order path mirrored, sessions logged in":"warm standby: async journal replication"],"#34d399");
+  box("k8s","Kubernetes clusters (in DC + DR)",[(cnt("dc",/Kubernetes/))+" nodes in DC","oms-retail, console-api, auth, notify","journal-bridge, dropcopy, refdata master","back office, audit, surveillance","UIs (web, console, dealer)","GitOps (Argo CD / Flux), Helm"],"#a77bf3");
+  box("lab","Perf lab + CI",[lb.s+" servers","exsim, load generators, replay","nightly latency / allocation gates"],"#22c1a5");
+  link("nse","exnse","co-lo LAN",pi>=3);link("bse","exbse","co-lo LAN",pi>=4);
+  link("dc","exnse","leased lines",pi>=1);link("dc","exbse","leased lines",pi>=4);
+  link("dc","dr","journal replication",pi>=1,pi<4);link("dc","k8s","journal → Kafka",pi>=1);
+  link("nse","dc","budgets / co-lo journal",pi>=3,true);
+}
+
+/* ================= SERVICES TABLE + GRAPH ================= */
+var selSvc=null,depP=4;
+function upstream(id){return SV.filter(function(s){return s.to.indexOf(id)>=0;}).map(function(s){return s.id;});}
+function renderSvcTable(){
+  var q=$("svcSearch").value.toLowerCase(),ph=+$("svcPhase").value,tg=$("svcTag").value,wh=$("svcWhere").value;
+  var rows=SV.filter(function(s){var hay=(s.id+" "+s.n+" "+s.d+" "+s.to.join(" ")+" "+upstream(s.id).join(" ")+" "+svcCodebase(s)+" "+svcLang(s)).toLowerCase();return (!q||hay.indexOf(q)>=0)&&(ph===9||s.p===ph)&&(!tg||s.tags.indexOf(tg)>=0)&&(!wh||s.w===wh);});
+  $("svcCount").textContent=rows.length+" of "+SV.length+" services";
+  $("svcTable").innerHTML='<tr><th>Service</th><th>Codebase · lang</th><th>Phase</th><th>Runs on</th><th>Sites</th><th>Instances <span class="est">est.</span></th><th>Upstream (called by)</th><th>Downstream (calls)</th><th>Focus</th></tr>'+
+   rows.map(function(s){return '<tr class="click'+(s.id===selSvc?' sel':'')+'" data-id="'+s.id+'"><td><b>'+esc(s.id)+'</b><div class="small muted">'+esc(s.d)+'</div></td><td>'+esc(svcCodebase(s))+' · '+(s.cb==="fast"&&lang!=="go"?'<span class="lang">'+esc(svcLang(s))+'</span>':esc(svcLang(s)))+'</td><td>P'+s.p+'</td><td>'+esc(WHERE[s.w])+'</td><td class="small">'+esc(s.sites)+'</td><td class="small">'+esc(s.inst)+'</td><td class="small">'+esc(upstream(s.id).join(", ")||"—")+'</td><td class="small">'+esc(s.to.join(", ")||"—")+'</td><td>'+s.tags.map(tagHtml).join("")+'</td></tr>';}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#svcTable tr.click"),function(r){r.addEventListener("click",function(){selectSvc(r.getAttribute("data-id"));});});
+}
+function selectSvc(id){selSvc=id;var s=SMAP[id];
+  $("svcDetail").innerHTML='<h3 style="margin-top:0">'+esc(s.n)+'</h3><div class="small">'+esc(s.d)+'</div><div class="grid3" style="margin-top:10px"><div><b class="small muted">CODEBASE · LANGUAGE</b><div>'+esc(svcCodebase(s))+' · '+esc(svcLang(s))+'</div><b class="small muted">ARRIVES</b><div>'+PH[s.p].n+' · build from '+fm(svcStart(s))+', production '+fm(svcLive(s))+' <span class="est">estimate</span></div></div><div><b class="small muted">RUNS ON</b><div>'+esc(WHERE[s.w])+' · '+esc(s.sites)+'</div><b class="small muted">INSTANCES</b><div>'+esc(s.inst)+' <span class="est">estimate</span></div></div><div><b class="small muted">CALLED BY</b><div>'+esc(upstream(id).join(", ")||"—")+'</div><b class="small muted">CALLS / SENDS TO</b><div>'+esc(s.to.join(", ")||"—")+'</div><b class="small muted">FOCUS</b><div>'+(s.tags.map(function(t){return tagHtml(t)+" "+CATS[t][2];}).join(" · ")||"—")+'</div></div></div>';
+  renderSvcTable();renderDep();}
+function renderDep(){
+  var d=$("dep");while(d.firstChild)d.removeChild(d.firstChild);
+  var defs=el("defs",{},d);var mk=el("marker",{id:"da",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"6",markerHeight:"6",orient:"auto"},defs);el("path",{d:"M0,0 L10,5 L0,10 z",fill:"#8a97b3"},mk);
+  var layers={};SV.forEach(function(s){(layers[s.L]=layers[s.L]||[]).push(s);});
+  var NW=150,NH=40,pos={};
+  var titles=["Clients / UIs","Edge","Order prep / feeds","Core","Risk / reconcile","Exchange / bus","Downstream"];
+  for(var L=0;L<7;L++){var arr=layers[L]||[];var x=14+L*168;txt(d,x,18,titles[L],"gl",{fill:"#6b7893"});var gap=(560-arr.length*NH)/(arr.length+1);arr.forEach(function(s,i){pos[s.id]={x:x,y:30+gap+i*(NH+gap)};});}
+  var rel=selSvc?[selSvc].concat(SMAP[selSvc].to,upstream(selSvc)):null;
+  SV.forEach(function(s){s.to.forEach(function(t){var a=pos[s.id],b=pos[t];if(!a||!b)return;var on=s.p<=depP&&SMAP[t].p<=depP;var hl=selSvc&&(s.id===selSvc||t===selSvc);
+    var x1=a.x+NW,y1=a.y+NH/2,x2=b.x,y2=b.y+NH/2;if(b.x<=a.x){x1=a.x;x2=b.x+NW;}var mx=(x1+x2)/2;
+    el("path",{d:"M"+x1+","+y1+" C"+mx+","+y1+" "+mx+","+y2+" "+x2+","+y2,fill:"none",stroke:hl?"#e6ebf5":"#56648a","stroke-width":hl?"2.2":"1.2","stroke-opacity":on?(selSvc&&!hl?"0.15":"0.8"):"0.06","marker-end":"url(#da)"},d);});});
+  SV.forEach(function(s){var p=pos[s.id],on=s.p<=depP;var g=el("g",{class:"node",transform:"translate("+p.x+","+p.y+")",opacity:on?(rel&&rel.indexOf(s.id)<0?"0.3":"1"):"0.12"},d);
+    el("rect",{width:NW,height:NH,rx:"8",fill:s.id===selSvc?"#1d2b45":"#151c2c",stroke:s.cb==="fast"?"#f5a524":(s.cb==="ui"?"#a77bf3":(s.w==="k8s"?"#7b8fb8":"#4f8cff")),"stroke-width":s.id===selSvc?"2.6":"1.4","stroke-dasharray":s.id==="exsim"?"4 3":""},g);
+    txt(g,8,16,s.id,"gh",{"font-size":"11.5"});txt(g,8,31,"P"+s.p+" · "+svcLang(s)+" · "+(s.w==="k8s"?"k8s":(s.w==="colo"?"co-lo":"bare metal")),"gl",{"font-size":"10"});
+    s.tags.forEach(function(t,i){el("circle",{cx:NW-8-i*11,cy:-1,r:"5",fill:CATS[t][1]},g);});
+    g.addEventListener("click",function(){selectSvc(s.id);});});
+}
+
+/* ================= ENVIRONMENTS ================= */
+var ENV=[
+ {n:"Dev",s:0,e:99,what:"Per-branch namespaces, exsim, synthetic data, all services",ex:"exsim simulator",on:"Kubernetes",size:"shared k8s cluster"},
+ {n:"CI",s:0,e:99,what:"Build, unit/race tests, fuzz, property tests, schema compatibility, allocation gates",ex:"exsim",on:"CI runners (lab)",size:"4–6 runners"},
+ {n:"Perf lab / simulator",s:0.5,e:99,what:"Throughput and latency regression, expiry-day replays, failover tests",ex:"exsim + recorded market data",on:"Bare metal, prod tuning",size:"6 → 12 servers"},
+ {n:"UAT",s:5,e:99,what:"Integrated build, business acceptance, ops and compliance testing",ex:"Simulator, then exchange test environments",on:"Prod-like, smaller",size:"≈ 25% of prod"},
+ {n:"NSE test / mock",s:6,e:99,what:"Exchange conformance, mock trading sessions, approvals",ex:"NSE test environment and mock sessions (to verify)",on:"Prod hardware, prod config",size:"prod"},
+ {n:"BSE test / mock",s:16,e:99,what:"ETI conformance, mock sessions, approvals",ex:"BSE test environment and mock sessions (to verify)",on:"Prod hardware, prod config",size:"prod"},
+ {n:"Pre-prod / staging",s:5.5,e:99,what:"Release rehearsal, blue-green dry runs, journal replay of last sessions",ex:"exsim / replay",on:"Same layout as prod",size:"≈ 30–50% of prod"},
+ {n:"Prod: primary DC",s:7.5,e:99,what:"Live broker path and downstream",ex:"NSE (+BSE from P4) leased lines",on:"Bare metal + k8s",size:"see Sites tab"},
+ {n:"DR",s:7.5,e:99,what:"Warm standby (P1–P3), live-standby (P4); quarterly drills",ex:"Separate leased lines",on:"Bare metal + k8s",size:"see Sites tab"},
+ {n:"Prod: co-lo (NSE, BSE)",s:15.5,e:99,what:"Fast tier for prop and algo/HFT",ex:"Co-lo LAN, multicast feeds",on:"Tuned bare metal",size:"see Sites tab"}
+];
+function envStart(e){if(e.n.indexOf("co-lo")>=0)return phaseLive(3);if(e.n.indexOf("BSE")>=0)return adj(e.s,0,false);return adj(e.s,0,false);}
+function renderEnv(){
+  var s=$("envGantt");while(s.firstChild)s.removeChild(s.firstChild);var max=Math.max(20,Math.ceil(totalMonths()+0.5));
+  function x(m){return 190+(m/max)*970;}
+  for(var m=0;m<=max;m+=2){el("line",{x1:x(m),x2:x(m),y1:14,y2:320,stroke:"#1a2236"},s);txt(s,x(m),12,"M"+m,"gl",{"text-anchor":"middle"});}
+  ENV.forEach(function(e,i){var y=24+i*29,st=envStart(e);txt(s,4,y+15,e.n,"gl");el("rect",{x:x(st),y:y+4,width:x(max)-x(st),height:16,rx:"4",fill:i<3?"#22c1a5":(i<7?"#4f8cff":"#34d399"),"fill-opacity":"0.7"},s);txt(s,x(st)+6,y+16,"from "+fm(st),"gl",{fill:"#0b0f17","font-weight":"600"});});
+  $("envTable").innerHTML='<tr><th>Environment</th><th>Needed from</th><th>What runs there</th><th>Exchange side</th><th>Runs on</th><th>Size <span class="est">est.</span></th></tr>'+ENV.map(function(e){return '<tr><td><b>'+esc(e.n)+'</b></td><td>'+fm(envStart(e))+'</td><td class="small">'+esc(e.what)+'</td><td class="small">'+vfy(esc(e.ex))+'</td><td class="small">'+esc(e.on)+'</td><td class="small">'+esc(e.size)+'</td></tr>';}).join("");
+}
+
+/* ================= COMPLEXITY ================= */
+var cxP=4;
+function cxVals(pi){var sv=SV.filter(function(s){return s.p<=pi;}).length;var ts=totalServers(pi,false);var sites=SITES.filter(function(s){return s.id!=="lab"&&siteServers(s.id,pi).s>0;}).length;
+  return [["Service types",sv],["Production servers",ts.s],["Network devices",ts.n],["Sites (prod)",sites],["Exchange connection points",CONN[pi]],["Integrations",cum(INTEG,pi)],["Regulatory checkpoints",cum(REG,pi)],["Humans (agent model)",TEAM.hum[pi][1]],["Agent workstreams",TEAM.ag[pi][1]],["Conventional team",TEAM.conv[pi][1]]];}
+function renderCx(){
+  var v=cxVals(cxP),v4=cxVals(4);
+  $("cxMetrics").innerHTML=v.map(function(m){return '<div class="metric"><div class="v">'+m[1]+'</div><div class="k">'+esc(m[0])+' <span class="est">est.</span></div></div>';}).join("");
+  $("cxBars").innerHTML=v.slice(0,7).map(function(m,i){var mx=v4[i][1]||1;return '<div class="row"><span>'+esc(m[0])+'</span><div class="track">'+[0,1,2,3,4].map(function(p){var a=cxVals(p)[i][1],b=p>0?cxVals(p-1)[i][1]:0;var w=Math.max(0,a-b)/mx*100;return p<=cxP?'<div class="seg2" title="'+PH[p].n+': +'+(a-b)+'" style="width:'+w+'%;background:'+PC[p]+'"></div>':'';}).join("")+'</div><span class="small muted">'+m[1]+' / '+mx+'</span></div>';}).join("")+'<div class="legend">'+PH.map(function(p,i){return '<span><i style="background:'+PC[i]+'"></i>'+p.n+'</span>';}).join("")+'</div>';
+  var SC={dc:"#4f8cff",dr:"#34d399",nse:"#f5a524",bse:"#ff8a3d"};
+  $("siteLegend").innerHTML=["dc","dr","nse","bse"].map(function(s){return '<span><i style="background:'+SC[s]+'"></i>'+esc(SITES.filter(function(x){return x.id===s;})[0].n)+'</span>';}).join("");
+  var mx=totalServers(4,false).s;
+  $("srvBars").innerHTML=[0,1,2,3,4].map(function(p){var t=totalServers(p,false).s;return '<div class="row"><span>'+PH[p].n+'</span><div class="track">'+["dc","dr","nse","bse"].map(function(s){return '<div class="seg2" style="width:'+(siteServers(s,p).s/mx*100)+'%;background:'+SC[s]+'"></div>';}).join("")+'</div><span class="small muted">'+t+' servers</span></div>';}).join("");
+}
+var HEAT_COLS=["Throughput","Latency","State / consistency","Regulatory","DR / availability","Integration","Build novelty"];
+var HEAT=[["Exchange gateways (NNF/ETI)",4,5,4,5,4,5,4],["Pre-trade RMS shards",5,5,5,5,4,2,4],["SPAN / margin engine",3,3,5,5,3,3,5],["Sequencer + journal",5,4,5,3,5,1,5],["Co-lo fast engine",4,5,4,4,3,3,5],["Retail gateway + auth",5,3,2,4,3,3,2],["Retail OMS",4,2,3,3,3,2,2],["FIX gateway",3,4,3,3,3,4,2],["Market data feeds",5,5,3,1,3,4,3],["Aggregator (limit budgets)",3,4,5,4,4,1,5],["Drop copy / reconciliation",2,1,5,4,3,3,2],["Back office + reporting",2,1,4,5,3,5,2],["Surveillance",3,1,2,5,2,2,3],["DR + replication",3,2,5,4,5,2,3],["Risk console + UIs",2,1,2,4,2,2,1]];
+function heatColor(v){return ["#1e2a3e","#2f5d8a","#3f8fbf","#f0b44c","#ff8a3d","#ff4d6d"][v];}
+function renderHeat(){$("heat").innerHTML='<tr><th>Component</th>'+HEAT_COLS.map(function(c){return "<th>"+esc(c)+"</th>";}).join("")+'<th>Total</th></tr>'+HEAT.map(function(r){var tot=0;for(var i=1;i<r.length;i++)tot+=r[i];return '<tr><td>'+esc(r[0])+'</td>'+r.slice(1).map(function(v){return '<td class="h" style="background:'+heatColor(v)+'">'+v+'</td>';}).join("")+'<td style="font-family:var(--mono);text-align:center">'+tot+'</td></tr>';}).join("");}
+var RISKS=[["Exchange approval and mock-session timing (to verify)","Go-lives slip by weeks per phase","Engage NSE/BSE early; book test and mock windows; keep certification-ready builds"],["Co-lo rack and cross-connect lead times (to verify)","Phase 3 starts late","Order hardware and apply for co-lo during Phase 2"],["Hardware procurement for DC and DR","Phase 1 UAT has no prod-like hosts","Place orders in month 1; use the lab as interim UAT"],["SPAN / margin correctness","Wrong rejections or under-collection; F&O go-live blocked","Daily golden-file comparison with clearing outputs from Phase 2 start"],["Custom journal bugs","Data loss or bad recovery","Simple design, checksums, recovery fuzzing, daily replay tests"],["Latency targets missed (stack-dependent)","HFT tier uncompetitive","Measure early on real hardware; rewrite path planned for Go option"],["Hiring (low-latency, Rust/C++ depending on option)","Phases 0 and 3 slip","Hire seniors first; consider the agent model to reduce headcount"],["Regulatory change mid-build","Rework of rules and reports","Rules and thresholds as versioned config in refdata"]];
+function renderRisks(){$("riskTable").innerHTML='<tr><th>Risk</th><th>Timeline impact</th><th>Mitigation</th></tr>'+RISKS.map(function(r){return '<tr><td><b>'+vfy(esc(r[0]))+'</b></td><td class="small">'+esc(r[1])+'</td><td class="small">'+esc(r[2])+'</td></tr>';}).join("");}
+
+/* ================= TEAM ================= */
+var teamMode="conv";
+var CONV_ROLES=["Tech lead / architect 1, Go engineers 4 (2 low-latency), SRE 1, test automation 1, RMS analyst 1","Core Go 6, retail edge / OMS 2, web + mobile 3–4, SRE 2, QA 2, compliance liaison 1","+ 2 margin/SPAN engineers, 1 FIX specialist, 1 QA","+ 2 performance engineers (Linux/NIC), 1 network engineer","Steady state; co-lo team moves to BSE"];
+var AG_ROLES=["Tech lead, risk & compliance owner, infra/security engineer, (QA/SRE lead); planner, OMS, RMS, test/sim, infra agents","+ product/market-ops lead; gateway, OMS, RMS, post-trade, UI, test/sim, review, security, infra, docs agents","Same humans; RMS agent split into SPAN and limits streams; FIX via gateway agent","Humans lead tuning on real hardware; fewer agent streams (hardware-bound)","BSE gateway, routing, DR tooling, chaos and docs streams"];
+function renderTeam(){
+  var L=LANG[lang];
+  var rows=[0,1,2,3,4].map(function(p){var r=teamMode==="conv"?TEAM.conv[p]:TEAM.hum[p];var a=TEAM.ag[p];
+    var extra=(teamMode==="conv"&&p===3&&(lang==="gocpp"||lang==="gorust"))?" (+2–3 "+L.fast+" engineers)":"";
+    return '<div class="row"><span>'+PH[p].n+'</span><div class="track"><div class="seg2" style="width:'+(r[1]/22*100)+'%;background:#f5a524"></div>'+(teamMode==="agents"?'<div class="seg2" style="width:'+(a[1]/22*100)+'%;background:#4f8cff"></div>':'')+'</div><span class="small muted">'+r[0]+'–'+r[1]+(teamMode==="agents"?' + '+a[0]+'–'+a[1]+' agent':'')+extra+'</span></div>';});
+  $("teamBars").innerHTML=rows.join("")+'<div class="legend"><span><i style="background:#f5a524"></i>'+(teamMode==="conv"?"People":"Humans")+'</span>'+(teamMode==="agents"?'<span><i style="background:#4f8cff"></i>Concurrent agent workstreams (not headcount)</span>':'')+'</div>';
+  $("teamTable").innerHTML='<tr><th>Phase</th><th>Duration <span class="est">est.</span></th><th>'+(teamMode==="conv"?"Team (Go plan)":"Humans + agents (agent-team page)")+'</th><th>Composition</th></tr>'+[0,1,2,3,4].map(function(p){var w=WS.filter(function(x){return x.p===p;}),s=99,e=0;w.forEach(function(x){s=Math.min(s,wsS(x));e=Math.max(e,wsE(x));});var r=teamMode==="conv"?TEAM.conv[p][0]+"–"+TEAM.conv[p][1]+" people":TEAM.hum[p][0]+"–"+TEAM.hum[p][1]+" humans, "+TEAM.ag[p][0]+"–"+TEAM.ag[p][1]+" agent streams";return '<tr><td><b>'+PH[p].n+'</b> · '+esc(PH[p].t)+'</td><td>'+fm(s)+'–'+fm(e)+' ('+(Math.round((e-s)*10)/10)+' mo)</td><td>'+esc(r)+'</td><td class="small">'+esc(teamMode==="conv"?CONV_ROLES[p]:AG_ROLES[p])+'</td></tr>';}).join("");
+  $("teamLang").innerHTML='<b>'+esc(L.name)+' skills:</b> '+esc(L.team)+' Phases overlap, so peak headcount sits in Phases 2–4.';
+}
+
+/* ================= PHASE DRILL-DOWN ================= */
+var curPhase=1;
+function renderPhase(){
+  $("phaseBtns").innerHTML=PH.map(function(p,i){var w=WS.filter(function(x){return x.p===i;}),s=99,e=0;w.forEach(function(x){s=Math.min(s,wsS(x));e=Math.max(e,wsE(x));});return '<button class="pb'+(i===curPhase?' active':'')+'" data-i="'+i+'" style="border-left:4px solid '+PC[i]+'">'+p.n+'<small>'+esc(p.t)+' · '+fm(s)+'–'+fm(e)+'</small></button>';}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".pb"),function(b){b.addEventListener("click",function(){curPhase=+b.getAttribute("data-i");renderPhase();});});
+  var p=PH[curPhase],i=curPhase,L=LANG[lang];
+  var newSvc=SV.filter(function(s){return s.p===i;}).map(function(s){return s.id;});
+  var ts=totalServers(i,false).s,prev=i>0?totalServers(i-1,false).s:0;
+  var ws=WS.filter(function(w){return w.p===i;});
+  var langNote=(i===3)?"Co-lo latency target for "+L.name+": "+L.colo+". Fast-path binaries in "+L.fast+".":(L.scale!==1?"All-Rust option: phase estimated about 10% longer.":"");
+  $("phaseBody").innerHTML='<div class="grid2"><div class="card"><h3 style="margin-top:0">'+p.n+' · '+esc(p.t)+'</h3><p>'+esc(p.goals)+'</p><b class="small muted">DELIVERABLES</b>'+ul(p.deliv)+'<b class="small muted">EXIT CRITERIA</b>'+ul(p.exit)+(langNote?'<div class="callout warn small">'+esc(langNote)+'</div>':'')+'</div>'+
+   '<div class="card"><b class="small muted">DEPLOYMENT METHOD</b><p>'+esc(p.deploy)+'</p><b class="small muted">RELEASE CADENCE</b><p>'+esc(p.cadence)+'</p><b class="small muted">NEW SERVICES</b><div class="chips" style="margin:6px 0 10px">'+(newSvc.map(function(s){return '<span class="chip">'+esc(s)+'</span>';}).join("")||'<span class="small muted">none</span>')+'</div>'+
+   '<b class="small muted">INFRASTRUCTURE AT END OF PHASE <span class="est">estimate</span></b><p>'+ts+' production servers'+(i>0?' (+'+(ts-prev)+')':'')+', '+totalServers(i,false).n+' network devices, '+siteServers("lab",i).s+' lab servers; exchange connection points: '+CONN[i]+' ('+esc(CONN_NOTE[i])+').</p>'+
+   '<b class="small muted">TEAM <span class="est">estimate</span></b><p>Conventional: '+TEAM.conv[i][0]+'–'+TEAM.conv[i][1]+' people. Agent model: '+TEAM.hum[i][0]+'–'+TEAM.hum[i][1]+' humans + '+TEAM.ag[i][0]+'–'+TEAM.ag[i][1]+' agent workstreams.</p>'+
+   '<b class="small muted">REGULATORY / EXCHANGE CHECKPOINTS</b>'+ul(REG.filter(function(r){return r[1]===i;}).map(function(r){return r[0];}).concat(i===0?["None (no production)"]:[]))+'</div></div>'+
+   '<h3>Workstreams</h3><div class="tablewrap"><table><tr><th>Workstream</th><th>Months <span class="est">est.</span></th><th>Type</th><th>Critical path</th><th>Depends on</th></tr>'+ws.map(function(w){return '<tr><td>'+vfy(esc(w.n))+'</td><td>'+fm(wsS(w))+'–'+fm(wsE(w))+'</td><td>'+(w.k==="u"?"UAT / exchange":"Build")+'</td><td>'+(w.c?'<span style="color:#ff4d6d">yes</span>':'—')+'</td><td class="small">'+esc((w.d||[]).map(function(d){for(var k=0;k<WS.length;k++)if(WS[k].id===d)return WS[k].n;return d;}).join(", ")||"—")+'</td></tr>';}).join("")+'</table></div>';
+}
+
+/* ================= WIRING ================= */
+var TABS=["overview","infra","services","envs","cx","team","phases"];
+function showTab(t){Array.prototype.forEach.call(document.querySelectorAll("nav button.t"),function(b){b.classList.toggle("active",b.getAttribute("data-tab")===t);});TABS.forEach(function(x){$("tab-"+x).classList.toggle("active",x===t);});}
+Array.prototype.forEach.call(document.querySelectorAll("nav button.t"),function(b){b.addEventListener("click",function(){showTab(b.getAttribute("data-tab"));});});
+Array.prototype.forEach.call(document.querySelectorAll("#langSeg button"),function(b){b.addEventListener("click",function(){lang=b.getAttribute("data-l");Array.prototype.forEach.call(document.querySelectorAll("#langSeg button"),function(x){x.classList.toggle("active",x===b);});renderAll();});});
+$("month").addEventListener("input",function(){renderGantt();renderState();});
+$("showDeps").addEventListener("change",renderGantt);$("critOnly").addEventListener("change",renderGantt);
+["svcSearch","svcPhase","svcTag","svcWhere"].forEach(function(id){$(id).addEventListener("input",renderSvcTable);$(id).addEventListener("change",renderSvcTable);});
+var PL=["Phase 0","Phase 1","Phase 2","Phase 3","Phase 4"];
+segButtons("infraSeg",PL,4,function(i){infraP=i;renderInfra();});
+segButtons("cxSeg",PL,4,function(i){cxP=i;renderCx();});
+segButtons("depSeg",PL,4,function(i){depP=i;renderDep();});
+Array.prototype.forEach.call(document.querySelectorAll("#teamSeg button"),function(b){b.addEventListener("click",function(){teamMode=b.getAttribute("data-m");Array.prototype.forEach.call(document.querySelectorAll("#teamSeg button"),function(x){x.classList.toggle("active",x===b);});renderTeam();});});
+$("tagLegend").innerHTML=Object.keys(CATS).map(function(k){return '<span>'+tagHtml(k)+' '+CATS[k][2]+'</span>';}).join("");
+function renderAll(){$("month").max=String(Math.max(20,Math.ceil(totalMonths()+1)));renderSummary();renderGantt();renderState();renderInfra();renderSvcTable();renderDep();renderEnv();renderCx();renderHeat();renderRisks();renderTeam();renderPhase();}
+renderAll();
+window.__plan={showTab:showTab,selectSvc:selectSvc,SV:SV,WS:WS,setLang:function(l){lang=l;renderAll();},totalMonths:totalMonths,totalServers:totalServers};
+})();
+</script>
+</body>
+</html>
