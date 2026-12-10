@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building the OMS/RMS with a human + AI agent team</title>
+<style>
+:root{--bg:#0b0f17;--bg2:#111725;--card:#151c2c;--card2:#1b2437;--line:#26314a;--text:#e6ebf5;--muted:#9aa7c0;--dim:#6b7893;
+--human:#f5a524;--agent:#4f8cff;--ok:#34d399;--bad:#ff4d6d;--radius:12px;
+--font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5}
+a{color:#8fb6ff}
+header{padding:20px 24px 8px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1524,#0b0f17)}
+header h1{margin:0 0 4px;font-size:22px;font-weight:650}
+header p{margin:0 0 6px;color:var(--muted);font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,15,23,.96);z-index:20}
+nav button{background:transparent;border:1px solid var(--line);color:var(--muted);padding:7px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+nav button.active{background:var(--card2);color:var(--text);border-color:#3a4a6c}
+nav button:hover{color:var(--text)}
+main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
+section.tab{display:none}section.tab.active{display:block}
+h2{font-size:19px;margin:6px 0 10px}h3{font-size:16px;margin:16px 0 8px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.callout{border-left:3px solid var(--agent);background:var(--card);padding:12px 14px;border-radius:8px;margin:10px 0}
+.callout.warn{border-left-color:var(--human)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--muted);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.active{background:var(--card2);color:var(--text)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}}
+.panel{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+.panel h3{margin-top:0;font-size:18px}
+.panel dt{font-weight:600;margin-top:12px;font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.panel dd{margin:4px 0 0}.panel ul{margin:4px 0 0;padding-left:18px}.panel li{margin:2px 0}
+.lane{margin-bottom:14px}
+.lane h3{margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.role{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--text);font:inherit;transition:opacity .2s,filter .2s}
+.role:hover{filter:brightness(1.3)}
+.role.human{border-color:var(--human)}.role.agent{border-color:var(--agent)}
+.role.sel{box-shadow:0 0 0 2px rgba(255,255,255,.35);filter:brightness(1.3)}
+.role.rel{box-shadow:0 0 0 2px var(--ok)}
+.role.dim{opacity:.35}
+.role b{display:block;font-size:14px}.role span{font-size:12px;color:var(--muted)}
+.kind{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;margin-bottom:6px}
+.kind.human{background:rgba(245,165,36,.18);color:var(--human)}.kind.agent{background:rgba(79,140,255,.18);color:#8fb6ff}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--card2);margin:2px 4px 2px 0}
+.tag.h{border:1px solid var(--human);color:var(--human)}
+.note{font-size:12.5px;color:var(--dim);margin:6px 0}
+svg#wf{width:100%;min-width:900px;height:auto;display:block}
+.diagram-wrap{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:8px;overflow-x:auto}
+.wfnode rect{fill:var(--card);stroke-width:1.6;cursor:pointer}
+.wfnode.agent rect{stroke:#4f8cff}.wfnode.human rect{stroke:#f5a524;stroke-width:2.6}
+.wfnode.sel rect{fill:var(--card2);stroke-width:3.4}
+.wfnode.done rect{fill:#1a2a40}
+.wfnode text{fill:var(--text);font-size:12px;font-family:var(--font);pointer-events:none;text-anchor:middle}
+.wfnode text.sub{fill:var(--muted);font-size:10px}
+.wfnode text.gate{fill:#f5a524;font-size:9.5px;font-weight:700}
+.wfnode text.num{fill:var(--dim);font-size:10px}
+.btn{background:var(--card2);border:1px solid #33425f;color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}
+.btn:hover{filter:brightness(1.2)}.btn.primary{background:#2a4f9c;border-color:#3d66bd}.btn:disabled{opacity:.4;cursor:default}
+.progress{display:flex;gap:4px;margin:10px 0}.progress span{flex:1;height:4px;border-radius:2px;background:var(--line)}.progress span.done{background:#4f8cff}.progress span.hg.done{background:#f5a524}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}
+.check{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg2);font-size:13px}
+.check b{display:block}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+table.raci td,table.raci th{text-align:center;padding:7px 6px}
+table.raci td:first-child,table.raci th:first-child{text-align:left;min-width:230px}
+th.hum{color:var(--human)}th.agt{color:#8fb6ff}
+.rc{display:inline-block;min-width:26px;padding:1px 6px;border-radius:6px;font-weight:700;font-size:12.5px;font-family:var(--mono)}
+.rc.A,.rc.AR{background:rgba(245,165,36,.25);color:#ffc766}.rc.R{background:rgba(79,140,255,.22);color:#9bbcff}.rc.C{background:rgba(255,255,255,.07);color:var(--muted)}.rc.I{color:var(--dim)}.rc.n{color:#3a4763}
+.sepcol{border-left:2px solid var(--line)}
+.bar{height:14px;border-radius:4px;display:inline-block;vertical-align:middle}
+.staff{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;align-items:center}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;font-weight:600}
+.pill.ok{background:rgba(52,211,153,.15);color:#6ee7b7}.pill.no{background:rgba(255,77,109,.15);color:#ff8fa3}.pill.ap{background:rgba(245,165,36,.18);color:#ffc766}
+ul.clean{padding-left:18px;margin:6px 0}ul.clean li{margin:4px 0}
+.est{color:var(--human);font-size:12px;font-weight:600;border:1px solid rgba(245,165,36,.5);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+footer{color:var(--dim);font-size:12.5px;padding:20px 24px;border-top:1px solid var(--line)}
+code{font-family:var(--mono);font-size:.92em;background:var(--card2);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Building the OMS/RMS with a human + AI agent team</h1>
+  <p>Roles, workflow, accountability and guardrails for an agent-built NSE/BSE cash + F&amp;O trading platform. Companion to the <a href="index.html">architecture explainer</a>. Draft v0.1, 10 Dec 2026.</p>
+  <p class="small"><a href="index.html">← Back to the OMS/RMS architecture explainer</a></p>
+</header>
+<nav id="tabs">
+  <button data-tab="org" class="active">1 · Team &amp; roles</button>
+  <button data-tab="flow">2 · Workflow</button>
+  <button data-tab="raci">3 · RACI by phase</button>
+  <button data-tab="guard">4 · Guardrails &amp; don'ts</button>
+  <button data-tab="risk">5 · Risks &amp; staffing</button>
+  <button data-tab="stack">6 · Language options</button>
+</nav>
+<main>
+
+<section class="tab active" id="tab-org">
+  <div class="callout"><b>Short answer: mostly yes, but not agents alone.</b> Agents can write most of the code (services, schemas, exchange codecs, risk rules, exchange simulator, tests, IaC, docs) when specs are tight and an automated test harness is strong. A small senior human team (about 3 to 5 people, an estimate) keeps the accountability and the real-world access: architecture and risk policy, exchange and SEBI processes, latency tuning on real hardware, security review and production operations.</div>
+  <h2>Click a role</h2>
+  <p class="muted small" style="margin-top:0">Select a human to see which agents they approve; select an agent to see who signs off its work. Highlighted green = related roles.</p>
+  <div class="layout">
+    <div>
+      <div class="lane"><h3>Humans (accountable)</h3><div class="roles" id="lane-human"></div></div>
+      <div class="lane"><h3>Planning agent</h3><div class="roles" id="lane-plan"></div></div>
+      <div class="lane"><h3>Build agents (one per codebase area)</h3><div class="roles" id="lane-build"></div></div>
+      <div class="lane"><h3>Verification agents</h3><div class="roles" id="lane-verify"></div></div>
+      <div class="lane"><h3>Platform agents</h3><div class="roles" id="lane-plat"></div></div>
+      <div class="note">Every agent's output has a named human approver. No agent approves its own work, and no agent merges its own risk-rule change.</div>
+    </div>
+    <aside class="card panel" id="panel"></aside>
+  </div>
+</section>
+
+<section class="tab" id="tab-flow">
+  <h2>From spec to production</h2>
+  <p class="muted small" style="margin-top:0">Amber boxes are human approval gates; nothing passes them without a person. Use Next/Prev or Play. Click a step to jump to it.</p>
+  <div class="toolbar">
+    <button class="btn" id="prevBtn">◀ Prev</button>
+    <button class="btn primary" id="playBtn">▶ Play</button>
+    <button class="btn" id="nextBtn">Next ▶</button>
+    <button class="btn" id="resetBtn">Reset</button>
+    <span class="muted small" id="stepCount"></span>
+  </div>
+  <div class="diagram-wrap"><svg id="wf" viewBox="0 0 1200 250" role="img" aria-label="Spec to production workflow"></svg></div>
+  <div class="progress" id="progress"></div>
+  <div class="card" id="stepCard"></div>
+</section>
+
+<section class="tab" id="tab-raci">
+  <h2>Who does what, by phase</h2>
+  <div class="toolbar">
+    <div class="seg" id="phSeg"></div>
+  </div>
+  <p class="muted small" id="phNote" style="margin-top:0"></p>
+  <div class="tablewrap"><table class="raci" id="raciTable"></table></div>
+  <div class="note"><span class="rc A">A</span> accountable (always a human) · <span class="rc AR">AR</span> accountable and does the work · <span class="rc R">R</span> does the work · <span class="rc C">C</span> consulted · <span class="rc I">I</span> informed · <span class="rc n">-</span> not involved. Phases follow the explainer's roadmap. Agent columns show agent classes, not individual agents.</div>
+</section>
+
+<section class="tab" id="tab-guard">
+  <h2>Guardrails: make agent-written code prove itself</h2>
+  <div class="grid2" id="guardCards"></div>
+  <h3>Permission tiers</h3>
+  <div class="tablewrap"><table id="tierTable"></table></div>
+  <h3>What agents should not do</h3>
+  <div class="grid2" id="dontCards"></div>
+</section>
+
+<section class="tab" id="tab-risk">
+  <h2>Risks of an agent-built system</h2>
+  <div class="tablewrap"><table id="riskTable"></table></div>
+  <h3>Rough staffing by phase <span class="est">estimates</span></h3>
+  <p class="muted small" style="margin-top:0">Ranges are planning guesses, not measurements. Human count is the senior core; agent workstreams are concurrent streams of agent work (not headcount). Phases match the explainer's roadmap.</p>
+  <div class="card"><div class="staff" id="staffing"></div></div>
+  <div class="note">What changes with agents: humans spend less time typing code and more on specs, review, test design, exchange liaison and operations. Review capacity of the humans, not agent speed, is the real throughput limit.</div>
+</section>
+
+<section class="tab" id="tab-stack">
+  <h2>Language choice and agent-built code</h2>
+  <p class="muted small" style="margin-top:0">The language is still being decided (all Go, Go + C++, Go + Rust, all Rust). This page works with any of them; the notes below are about how each option interacts with an agent team.</p>
+  <div class="tablewrap"><table id="stackTable"></table></div>
+  <div class="callout warn">Whatever the language, define the risk rules once (a rule spec plus golden test vectors) and run the same vectors against every implementation. That is what stops two engines disagreeing on a limit, and it gives agents an unambiguous target.</div>
+</section>
+</main>
+<footer>Staffing, durations and team sizes are estimates. Exchange and regulatory processes (empanelment, certification, mock sessions, algo registration, SEBI submissions) are marked "to verify" with NSE/BSE and the firm's compliance officer. No claim here is a benchmark.</footer>
+
+<script>
+(function(){
+"use strict";
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function ul(a){return "<ul>"+a.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul>";}
+
+var ROLES=[
+ {id:"tl",kind:"human",lane:"human",name:"Tech lead / architect",sub:"owns design and merges",
+  mission:"Owns the architecture and is accountable for what ships. Sets the sharding key, journal and interface decisions, and is the final reviewer of anything on the hot path.",
+  resp:["Architecture and interface decisions (journal, sharding key, rule interface)","Approves specs and task graphs for build agents","Final human review of hot-path and core changes","Owns the agent permission policy and its yearly review"],
+  inputs:["Agent proposals and design notes","Review-agent summaries","Benchmark and gate dashboards"],outputs:["Approved specs, architecture decision records","Merge approvals, release go/no-go (with ops)"],
+  tools:["Repo with branch protection and CODEOWNERS","Gate dashboards","Design docs"],
+  may:["Delegate implementation, test writing and docs to agents","Sample and spot-check agent output","Pause any agent or revoke its access"],
+  mayNot:["Delegate accountability for a release","Merge without the required gates passing","Waive a gate silently (waivers are logged)"]},
+ {id:"rc",kind:"human",lane:"human",name:"Risk & compliance owner",sub:"policy and regulator-facing",
+  mission:"Owns risk policy and the regulatory mapping. Signs off every rule that decides whether an order is allowed, and every submission to SEBI or the exchanges.",
+  resp:["Risk limits, margin policy, square-off thresholds","Maps SEBI/NSE/BSE requirements to rule specs and tests","Signs off risk-rule changes and golden test vectors","Prepares and submits regulatory and exchange filings (process: to verify)"],
+  inputs:["Circulars and exchange notices","Rule specs and golden vectors drafted by agents","Compliance reports from the platform"],outputs:["Approved risk specs and limit configs","Regulatory submissions and evidence packs"],
+  tools:["Rule spec repo (read/approve)","Compliance dashboards","Audit store (read)"],
+  may:["Ask agents to draft rule specs, test vectors and evidence packs","Delegate analysis of circular changes to the planner agent"],
+  mayNot:["Let an agent change a production limit or submit a filing","Approve a rule change without golden vectors updated"]},
+ {id:"ll",kind:"human",lane:"human",name:"Infra, low-latency & security engineer",sub:"hardware, network, hardening",
+  mission:"Owns anything that touches real hardware, the network and secrets: host tuning, co-lo setup, latency measurement, access control and the security review.",
+  resp:["Host and NIC tuning, co-lo rack and network setup","Latency measurement on real hardware (wire capture)","Security review, secrets and access model","Approves infra-as-code and pipeline changes"],
+  inputs:["Benchmark results from agents","Security scan reports","IaC change requests"],outputs:["Approved infra changes, tuned hosts","Security sign-off"],
+  tools:["Bare-metal and co-lo access","Hardware-timestamping capture","Secrets manager (admin)"],
+  may:["Let agents write IaC, scripts and benchmark harnesses","Let agents triage scan findings"],
+  mayNot:["Give agents production credentials","Accept latency numbers that were not measured on real hardware"]},
+ {id:"qs",kind:"human",lane:"human",name:"QA / SRE lead",sub:"test strategy and operations",
+  mission:"Owns the quality bar and production reliability: what the gates check, what UAT proves, how releases happen and how incidents are run.",
+  resp:["Defines gates and coverage rules; reviews test design","Runs UAT, mock sessions and release windows","On-call and incident command in market hours","DR drills and post-incident reviews"],
+  inputs:["Gate results, replay diffs, benchmark trends","Monitoring and alerts"],outputs:["UAT sign-off","Release execution and rollback decisions","Incident reports"],
+  tools:["CI dashboards","Observability stack","Runbooks","Kill-switch console"],
+  may:["Have the test agent generate tests, fuzzers and scenarios","Have agents draft runbooks and postmortem drafts"],
+  mayNot:["Let an agent operate production during market hours","Release without the gate set green"]},
+ {id:"po",kind:"human",lane:"human",name:"Product / market-ops lead",sub:"business owner and exchange liaison",
+  mission:"Owns business priorities and the day-to-day relationship with exchanges, clearing corporations and clients. Accepts the product in UAT.",
+  resp:["Prioritises scope per phase","Exchange test-environment bookings and mock sessions (to verify)","Business acceptance in UAT","Client and dealer communication"],
+  inputs:["Agent-prepared UAT scenarios and release notes","Exchange schedules"],outputs:["Acceptance sign-off","Release schedule requests"],
+  tools:["Backlog","UAT environment","Exchange portals (human only)"],
+  may:["Ask the planner and docs agents to turn requirements into specs and notes"],
+  mayNot:["Delegate exchange portal access or filings to an agent"]},
+
+ {id:"spec",kind:"agent",lane:"plan",name:"Spec / planner agent",sub:"specs, task graphs",approvers:["tl","rc"],
+  mission:"Turns requirements and circulars into precise specs with acceptance tests, and breaks them into small tasks with dependencies.",
+  resp:["Drafts specs with explicit acceptance criteria and golden vectors","Splits work into tasks sized for one branch","Tracks circular changes and proposes spec updates"],
+  inputs:["Requirements, SEBI/NSE/BSE documents, existing ADRs"],outputs:["Specs, task graph, rule tables"],
+  tools:["Repo (read), doc tools, issue tracker"],
+  may:["Create and update spec drafts and tasks","Open spec change proposals"],
+  mayNot:["Approve its own specs","Change a regulatory interpretation without the risk owner","Start build work on an unapproved spec"]},
+ {id:"gw",kind:"agent",lane:"build",name:"Gateway agent",sub:"client + exchange gateways, codecs",approvers:["tl","ll"],
+  mission:"Implements client gateways (REST/WebSocket, FIX) and exchange gateways with NNF and ETI codecs, against the simulator and the published protocol documents.",
+  resp:["Codec implementation and round-trip/fuzz tests","Session handling, throttles, reconnect and resend logic","Gateway conformance test suites"],
+  inputs:["Approved specs, protocol documents, simulator"],outputs:["Branches/PRs with code and tests"],
+  tools:["Repo branch access, sandboxed build, simulator, benchmark harness"],
+  may:["Write and refactor gateway code and tests in its branches","Run benchmarks in the lab"],
+  mayNot:["Connect to real exchange environments or credentials","Merge to main","Change wire schemas without schema-compat gate passing"]},
+ {id:"oms",kind:"agent",lane:"build",name:"OMS agent",sub:"order lifecycle, routing",approvers:["tl"],
+  mission:"Implements order state machine, products, baskets, GTT, slicing, routing and the sequencer/journal integration.",
+  resp:["Order state machine and idempotent IDs","Freeze-quantity slicing, AMO, GTT, baskets","Replay and recovery tests"],
+  inputs:["Approved specs, schemas"],outputs:["PRs with code, state-machine tests, replay tests"],
+  tools:["Repo branch access, simulator, replay harness"],
+  may:["Implement and test order-flow features"],
+  mayNot:["Alter journal format without tech lead approval","Merge to main"]},
+ {id:"rms",kind:"agent",lane:"build",name:"RMS agent",sub:"rules, margin, SPAN, limits",approvers:["rc","tl"],
+  mission:"Implements pre-trade checks, margin (cash VaR+ELM, SPAN + exposure), positions, MTM, limit hierarchy and auto square-off per approved rule specs.",
+  resp:["Rule implementations tied to spec IDs","Property-based tests and golden vectors for every rule","Margin comparisons against clearing corporation files in tests"],
+  inputs:["Approved rule specs, golden vectors, margin files"],outputs:["PRs with rules and tests"],
+  tools:["Repo branch access, property/fuzz tooling, replay harness"],
+  may:["Implement rules exactly as specified; propose spec gaps"],
+  mayNot:["Add, relax or change a risk rule without an approved spec change","Change production limits or thresholds","Merge to main"]},
+ {id:"pt",kind:"agent",lane:"build",name:"Post-trade agent",sub:"drop copy, back office, surveillance",approvers:["rc"],
+  mission:"Implements drop-copy reconciliation, back-office feeds, collateral and peak-margin reporting, surveillance and audit pipelines.",
+  resp:["Reconciliation logic and alerts","Reporting jobs and exports","Audit archive pipeline"],
+  inputs:["Specs, report formats, clearing files"],outputs:["PRs with services and tests"],
+  tools:["Repo, test data, downstream bus in test envs"],
+  may:["Build and test reporting and analytics code"],
+  mayNot:["Submit any report to a regulator or clearing corporation","Access production data"]},
+ {id:"ui",kind:"agent",lane:"build",name:"UI agent",sub:"client app, risk console, dealer terminal",approvers:["po","tl"],
+  mission:"Builds web UIs: client app, risk console (with maker-checker flows), dealer terminal.",
+  resp:["UI features and accessibility","Maker-checker screens for limit changes","End-to-end UI tests"],
+  inputs:["Specs, API schemas, design assets"],outputs:["PRs with UI code and tests"],
+  tools:["Repo, headless browser tests, UAT environment"],
+  may:["Build UI features and tests"],
+  mayNot:["Add a path that bypasses maker-checker","Ship a UI that sends orders without server-side checks"]},
+ {id:"test",kind:"agent",lane:"verify",name:"Test & simulator agent",sub:"exchange simulator, fuzz, replay",approvers:["qs"],
+  mission:"Builds and maintains the NSE/BSE exchange simulator, deterministic replay harness, property-based and fuzz tests, and load/burst scenarios (open, expiry day).",
+  resp:["Simulator fidelity vs protocol documents","Property tests and fuzzers per rule and codec","Replay-diff and load scenarios"],
+  inputs:["Protocol docs, recorded sessions, specs"],outputs:["Simulator, test suites, scenario libraries"],
+  tools:["Repo, perf lab, recorded data (test copies)"],
+  may:["Add tests and scenarios freely","Propose new gates"],
+  mayNot:["Delete or weaken an existing test without QA lead approval","Mark a flaky test as ignored without a ticket"]},
+ {id:"rev",kind:"agent",lane:"verify",name:"Code-review agent",sub:"independent first-pass review",approvers:["tl"],
+  mission:"Reviews every PR independently of the author agent: correctness, spec conformance, hot-path rules, test adequacy. Produces a summary for the human reviewer.",
+  resp:["Checks the PR against its spec and acceptance tests","Flags hot-path violations (allocations, locks, blocking calls)","Summarises risk and diff for humans"],
+  inputs:["PR, spec, gate results"],outputs:["Review comments, risk summary, approve/block recommendation"],
+  tools:["Repo (read), CI results"],
+  may:["Block a PR on its own findings (a block needs a human to overrule)"],
+  mayNot:["Be the same agent instance or prompt context as the author","Count as the required human approval"]},
+ {id:"sec",kind:"agent",lane:"verify",name:"Security agent",sub:"scans, dependency and config review",approvers:["ll"],
+  mission:"Runs and triages static analysis, dependency and secret scans, container/host config checks and threat-model updates.",
+  resp:["SAST and dependency scanning","Secret detection in code and configs","Threat-model notes for new interfaces"],
+  inputs:["Code, dependencies, IaC"],outputs:["Findings with severity and fix proposals"],
+  tools:["Scanners, repo (read), ticketing"],
+  may:["Open fix PRs for low-risk findings"],
+  mayNot:["Suppress a finding without human approval","Access production secrets or systems"]},
+ {id:"infra",kind:"agent",lane:"plat",name:"Infra / CI agent",sub:"IaC, pipelines, environments",approvers:["ll","qs"],
+  mission:"Maintains pipelines, test environments, IaC and deployment tooling for non-production; drafts production changes for human execution.",
+  resp:["CI pipelines and gate wiring","IaC modules and environment definitions","Release scripts (blue-green, rollback) in dry-run"],
+  inputs:["Infra specs, pipeline requirements"],outputs:["IaC and pipeline PRs, environment definitions"],
+  tools:["Non-prod cloud/lab accounts, CI config"],
+  may:["Create and tear down dev and test environments","Run deployments to dev and UAT"],
+  mayNot:["Deploy to production","Change branch protection or gate thresholds without approval","Hold production credentials"]},
+ {id:"docs",kind:"agent",lane:"plat",name:"Docs agent",sub:"docs, runbooks, evidence",approvers:["po","rc"],
+  mission:"Keeps architecture docs, runbooks, API docs and compliance evidence packs in sync with the code.",
+  resp:["Runbooks and release notes","Traceability from regulation to rule to test","Evidence packs for audits (drafts)"],
+  inputs:["Specs, code, test results"],outputs:["Docs, traceability matrix, draft evidence"],
+  tools:["Repo (docs), doc generators"],
+  may:["Update docs automatically on merge"],
+  mayNot:["Publish regulator-facing documents","Alter the meaning of a spec while rewording"]}
+];
+var RMAP={};ROLES.forEach(function(r){RMAP[r.id]=r;});
+var LANES={human:"lane-human",plan:"lane-plan",build:"lane-build",verify:"lane-verify",plat:"lane-plat"};
+ROLES.forEach(function(r){
+  var b=document.createElement("button");b.className="role "+r.kind;b.setAttribute("data-id",r.id);
+  b.innerHTML='<span class="kind '+r.kind+'">'+(r.kind==="human"?"HUMAN":"AGENT")+'</span><b>'+esc(r.name)+'</b><span>'+esc(r.sub)+'</span>';
+  b.addEventListener("click",function(){selectRole(r.id);});
+  document.getElementById(LANES[r.lane]).appendChild(b);r.el=b;
+});
+function related(id){var r=RMAP[id];if(r.kind==="agent")return r.approvers;return ROLES.filter(function(a){return a.kind==="agent"&&a.approvers.indexOf(id)>=0;}).map(function(a){return a.id;});}
+function selectRole(id){
+  var r=RMAP[id],rel=related(id);
+  ROLES.forEach(function(x){x.el.classList.toggle("sel",x.id===id);x.el.classList.toggle("rel",rel.indexOf(x.id)>=0);x.el.classList.toggle("dim",x.id!==id&&rel.indexOf(x.id)<0);});
+  var h='<h3>'+esc(r.name)+'</h3><span class="kind '+r.kind+'">'+(r.kind==="human"?"HUMAN":"AI AGENT")+'</span><p class="small">'+esc(r.mission)+'</p><dl>';
+  if(r.kind==="agent")h+='<dt>Work approved by</dt><dd>'+r.approvers.map(function(a){return '<span class="tag h">'+esc(RMAP[a].name)+'</span>';}).join("")+'</dd>';
+  else h+='<dt>Approves the work of</dt><dd>'+(rel.map(function(a){return '<span class="tag">'+esc(RMAP[a].name)+'</span>';}).join("")||"-")+'</dd>';
+  h+='<dt>Responsibilities</dt><dd>'+ul(r.resp)+'</dd><dt>Inputs</dt><dd>'+ul(r.inputs)+'</dd><dt>Outputs</dt><dd>'+ul(r.outputs)+'</dd><dt>Tools and access</dt><dd>'+ul(r.tools)+'</dd>'+
+   '<dt>'+(r.kind==="agent"?"May do autonomously":"May delegate / decide")+'</dt><dd>'+ul(r.may)+'</dd><dt>'+(r.kind==="agent"?"May not do":"Never delegates")+'</dt><dd>'+ul(r.mayNot)+'</dd></dl>';
+  document.getElementById("panel").innerHTML=h;
+}
+document.getElementById("panel").innerHTML='<h3>How to read this</h3><p class="small">Humans (amber) hold accountability; agents (blue) do the bulk of the typing. Click any card to see responsibilities, inputs and outputs, tools, what it may and may not do alone, and who approves its work.</p><p class="small">Principle: <b>agents propose, gates verify, humans decide.</b></p>';
+
+/* ---------- workflow ---------- */
+var STEPS=[
+ {id:"spec",t:"Spec & acceptance criteria",who:"agent",gate:true,sub:"planner drafts · human approves",
+  d:"The planner agent drafts a spec from the requirement or circular: behaviour, edge cases, acceptance tests and golden vectors. A human approves it before any build work starts.",
+  by:"Spec / planner agent",human:"Tech lead (architecture), Risk & compliance owner (risk and regulatory specs)",
+  ev:["Approved spec with IDs for every rule and acceptance test","Golden vectors for risk rules"],fail:"Spec returns to the planner with comments; no build starts."},
+ {id:"tasks",t:"Task breakdown",who:"agent",sub:"small tasks with dependencies",
+  d:"The planner splits the spec into small tasks (one branch each) with dependencies, file ownership and the gates each must pass. Tech lead samples the task graph.",
+  by:"Spec / planner agent",human:"Tech lead (sampling)",ev:["Task graph","Per-task acceptance tests"],fail:"Oversized or ambiguous tasks are re-split."},
+ {id:"impl",t:"Agent implementation",who:"agent",sub:"branches, per codebase area",
+  d:"Build agents (gateway, OMS, RMS, post-trade, UI) implement tasks in isolated branches with their own sandbox and the simulator. They commit code, tests and doc updates together.",
+  by:"Gateway, OMS, RMS, Post-trade, UI agents",human:"none at this step",ev:["Branch with code + tests + docs"],fail:"Agent iterates until gates pass or escalates when stuck."},
+ {id:"gates",t:"Automated gates",who:"agent",sub:"must all be green",
+  d:"Every branch must pass the full gate set before it can be reviewed. Gates are owned by the QA lead and cannot be disabled by agents.",
+  by:"CI (configured by Infra/CI agent, owned by QA lead)",human:"QA lead owns the gate definitions",ev:["Gate report attached to the PR"],fail:"Branch goes back to its agent; repeated failures are escalated to the tech lead.",
+  checks:[["Unit & integration tests","Spec-linked acceptance tests all pass"],["Property-based & fuzz tests","Every risk rule and codec has them; no new crashes or counter-examples"],["Exchange simulator scenarios","Order lifecycle, rejects, disconnects, resend"],["Deterministic replay","Replaying recorded days gives identical state"],["Latency & allocation benchmarks","No regression vs. the previous build on hot-path packages"],["Security scans","SAST, dependency and secret scans clean or triaged"],["Schema compatibility","No breaking wire or journal changes"]]},
+ {id:"arev",t:"Agent review",who:"agent",sub:"independent review + security",
+  d:"A separate review agent (not the author) checks the PR against its spec and the hot-path rules, and the security agent reviews findings. They produce a risk summary for the human.",
+  by:"Code-review agent, Security agent",human:"none at this step",ev:["Review comments","Risk summary for the human reviewer"],fail:"Blocking findings return to the author agent; only a human can overrule a block."},
+ {id:"hrev",t:"Human review",who:"human",gate:true,sub:"mandatory approval",
+  d:"A named human reviews the diff and the risk summary. Required reviewers depend on the area: tech lead for core and hot path, risk owner for any rule or limit, infra/security engineer for infra and security changes.",
+  by:"Humans",human:"Tech lead · Risk & compliance owner · Infra/security engineer (by area)",ev:["Recorded approval","Waivers (if any) logged with reason"],fail:"Change requested; the agent revises and re-runs the gates."},
+ {id:"uat",t:"UAT & exchange mock",who:"human",gate:true,sub:"humans run it",
+  d:"QA and market-ops run UAT on the integrated build, then exchange test and mock sessions. Exchange access and sessions are human-only. Required approvals and schedules: to verify with NSE/BSE.",
+  by:"Humans (agents prepare scenarios and reports)",human:"QA/SRE lead · Product/market-ops lead · Risk & compliance owner",ev:["UAT sign-off","Mock-session results","Conformance evidence"],fail:"Defects go back into the task graph; release is held."},
+ {id:"rel",t:"Release outside market hours",who:"human",gate:true,sub:"humans execute",
+  d:"A human executes the release outside market hours: blue-green on the hot path with rollback ready, canary for stateless services. No hot-path releases on expiry days. Agents prepare release notes and dry-runs, never the production deploy.",
+  by:"QA/SRE lead with Infra engineer",human:"QA/SRE lead · Tech lead (go/no-go)",ev:["Release record","Post-release checks","Rollback plan verified"],fail:"Roll back to the previous binary; incident review follows."}
+];
+var NS="http://www.w3.org/2000/svg";var svg=document.getElementById("wf");
+function el(n,a,p){var x=document.createElementNS(NS,n);for(var k in a)x.setAttribute(k,a[k]);if(p)p.appendChild(x);return x;}
+var NW=128,NH=84,GAP=22,Y0=60;
+var defs=el("defs",{},svg);var mk=el("marker",{id:"ar",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto"},defs);el("path",{d:"M0,0 L10,5 L0,10 z",fill:"#56648a"},mk);
+STEPS.forEach(function(s,i){
+  s.x=i*(NW+GAP);
+  if(i>0){el("path",{d:"M"+(s.x-GAP)+","+(Y0+NH/2)+" L"+(s.x-1)+","+(Y0+NH/2),stroke:"#56648a","stroke-width":"1.6",fill:"none","marker-end":"url(#ar)"},svg);}
+});
+function loopPath(from,to,dy,label){
+  var x1=STEPS[from].x+NW/2,x2=STEPS[to].x+NW/2,y=Y0+NH;
+  el("path",{d:"M"+x1+","+y+" C"+x1+","+(y+dy)+" "+x2+","+(y+dy)+" "+x2+","+(y+2),fill:"none",stroke:"#6b7893","stroke-dasharray":"5 4","stroke-width":"1.4","marker-end":"url(#ar)"},svg);
+  var t=el("text",{x:(x1+x2)/2,y:y+dy*0.75+6,fill:"#6b7893","font-size":"11","text-anchor":"middle"},svg);t.textContent=label;
+}
+loopPath(3,2,70,"gate fails: agent fixes");
+loopPath(5,2,110,"human requests changes");
+STEPS.forEach(function(s,i){
+  var g=el("g",{class:"wfnode "+s.who,transform:"translate("+s.x+","+Y0+")",tabindex:"0",role:"button","aria-label":s.t},svg);
+  el("rect",{width:NW,height:NH,rx:"10"},g);
+  var n=el("text",{x:NW/2,y:"15",class:"num"},g);n.textContent="Step "+(i+1);
+  var words=s.t.split(" "),l1=[],l2=[];words.forEach(function(w,k){(k<Math.ceil(words.length/2)?l1:l2).push(w);});
+  var t1=el("text",{x:NW/2,y:"34"},g);t1.textContent=l1.join(" ");
+  var t2=el("text",{x:NW/2,y:"49"},g);t2.textContent=l2.join(" ");
+  var sb=el("text",{x:NW/2,y:"66",class:"sub"},g);sb.textContent=s.sub.length>24?s.sub.slice(0,23)+"…":s.sub;
+  if(s.gate){var gt=el("text",{x:NW/2,y:"-8",class:"gate"},g);gt.textContent="HUMAN GATE";}
+  s.g=g;
+  g.addEventListener("click",function(){stopPlay();idx=i;renderStep();});
+  g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();stopPlay();idx=i;renderStep();}});
+});
+var tok=el("circle",{r:"8",fill:"#ffd166",stroke:"#0b0f17","stroke-width":"2"},svg);
+var tokX=STEPS[0].x+NW/2,tokRaf=0;tok.setAttribute("cx",tokX);tok.setAttribute("cy",Y0-26);
+function moveTok(tx){cancelAnimationFrame(tokRaf);var sx=tokX,t0=null;function f(ts){if(t0===null)t0=ts;var p=Math.min(1,(ts-t0)/600);var e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;tokX=sx+(tx-sx)*e;tok.setAttribute("cx",tokX);if(p<1)tokRaf=requestAnimationFrame(f);}tokRaf=requestAnimationFrame(f);}
+var idx=0,playing=null;
+function renderStep(){
+  var s=STEPS[idx];
+  STEPS.forEach(function(x,i){x.g.classList.toggle("sel",i===idx);x.g.classList.toggle("done",i<idx);});
+  moveTok(s.x+NW/2);
+  document.getElementById("stepCount").textContent="Step "+(idx+1)+" of "+STEPS.length;
+  var pr=document.getElementById("progress");pr.innerHTML="";
+  STEPS.forEach(function(x,i){var sp=document.createElement("span");sp.className=(i<=idx?"done ":"")+(x.gate?"hg":"");pr.appendChild(sp);});
+  var h='<div class="small muted">'+(s.gate?'<span class="pill ap">HUMAN GATE</span> ':'<span class="pill ok">Automated</span> ')+'Step '+(idx+1)+'</div><h3 style="margin-top:6px">'+esc(s.t)+'</h3><p>'+esc(s.d)+'</p>'+
+   '<div class="grid2"><div><b class="small muted">DONE BY</b><p style="margin:2px 0 10px">'+esc(s.by)+'</p><b class="small muted">HUMAN APPROVER / OWNER</b><p style="margin:2px 0">'+esc(s.human)+'</p></div>'+
+   '<div><b class="small muted">EVIDENCE PRODUCED</b>'+ul(s.ev)+'<b class="small muted">IF IT FAILS</b><p style="margin:2px 0">'+esc(s.fail)+'</p></div></div>';
+  if(s.checks){h+='<b class="small muted">GATE SET</b><div class="checks">'+s.checks.map(function(c){return '<div class="check"><b>'+esc(c[0])+'</b><span class="muted">'+esc(c[1])+'</span></div>';}).join("")+'</div>';}
+  document.getElementById("stepCard").innerHTML=h;
+  document.getElementById("prevBtn").disabled=idx===0;document.getElementById("nextBtn").disabled=idx===STEPS.length-1;
+}
+function stopPlay(){if(playing){clearInterval(playing);playing=null;}document.getElementById("playBtn").textContent="▶ Play";}
+document.getElementById("nextBtn").addEventListener("click",function(){stopPlay();if(idx<STEPS.length-1){idx++;renderStep();}});
+document.getElementById("prevBtn").addEventListener("click",function(){stopPlay();if(idx>0){idx--;renderStep();}});
+document.getElementById("resetBtn").addEventListener("click",function(){stopPlay();idx=0;renderStep();});
+document.getElementById("playBtn").addEventListener("click",function(){
+  if(playing){stopPlay();return;}
+  if(idx>=STEPS.length-1){idx=0;renderStep();}
+  document.getElementById("playBtn").textContent="❚❚ Pause";
+  playing=setInterval(function(){if(idx<STEPS.length-1){idx++;renderStep();}else stopPlay();},3200);
+});
+renderStep();
+
+/* ---------- RACI ---------- */
+var COLS=[["TL","Tech lead","h"],["RC","Risk & compliance","h"],["LL","Infra / security","h"],["QS","QA / SRE","h"],["PO","Product / ops","h"],["Plan","Planner","a"],["Code","Coding agents","a"],["Test","Test / sim","a"],["Rev","Review","a"],["Sec","Security","a"],["Infra","Infra / CI","a"],["Docs","Docs","a"]];
+var PH=[
+ {k:"P0",n:"Phase 0 · Foundations",note:"Journal, sequencer, schemas, rule interface, simulator and the guardrail harness are built first, with agents doing most implementation under tight human design control.",rows:[
+  ["Journal, sequencer and sharding design","AR C C I I R C I I C I I"],["Message schemas, order-ID scheme, contract master","AR C I I C R R C C I I R"],["Risk-rule interface and limit hierarchy spec","C AR I I C R C C I I - R"],["Exchange simulator and replay harness","A I C R I C R R C I C I"],["Perf lab and host tuning profile","C I AR C I I C C I I R I"],["CI gates (allocation, fuzz, replay)","A I C R I I C C C C R I"],["Security baseline, secrets and access model","A C C I I I I I I R C I"],["Agent permission policy and guardrails","AR C I C I C I I C C C I"]]},
+ {k:"P1",n:"Phase 1 · NSE cash, retail tier",note:"First regulated product. Retail gateway, OMS, cash margin, algo framework, kill switch; first exchange approval and mock sessions are human-run (process to verify).",rows:[
+  ["Retail gateway and OMS implementation","A I I C C C R R C C I I"],["Cash margin and collateral rules (VaR+ELM, 20%)","C AR I C I R R R C I - C"],["Retail algo framework (API security, algo IDs, OPS meter)","C AR I I C R R C C C I I"],["NSE CM gateway (NNF) and conformance tests","A I C C I C R R C C I I"],["Peak-margin reconciliation with clearing snapshots","I A I R C C R R C I - I"],["Kill switches and risk console","C AR I C C C R R C C I I"],["UAT, exchange test environment and mock session","C C C R A I I C I I I I"],["Exchange approval / empanelment submission (to verify)","C A I I R I I I I I I C"],["Release outside market hours","A C C R R I I I I I R I"],["Production operations in market hours","I C C AR R - - - - - - -"]]},
+ {k:"P2",n:"Phase 2 · NSE F&O + institutional / FIX",note:"The hardest risk maths. Golden-file comparison against clearing outputs is the main guardrail, so agents can iterate fast on SPAN code.",rows:[
+  ["SPAN / exposure margin engine","C AR I C I C R R R C I I"],["Index FutEq budgets and aggregator","A R C C I C R R C I I I"],["Auto square-off engine and thresholds","C AR I C C C R R C I I I"],["FIX gateway and client drop copy","A I C C C C R R C C I I"],["Golden-file tests vs clearing margin files","I A I R I I C R R I - C"],["F&O exchange approval (to verify)","C A I I R I I I I I I C"],["Surveillance and OTR monitoring","C AR I I C C R R C C I I"],["Expiry-day replay and release","A C C R R I I R C I R I"]]},
+ {k:"P3",n:"Phase 3 · Co-lo fast tier",note:"Hardware-bound. Agents write code and benchmark harnesses, but latency tuning, measurement and network security are human-led on real co-lo hardware.",rows:[
+  ["Co-lo fast-path design and language choice","AR C C I I C C I C I I I"],["Inline co-lo risk (shared rules)","A R C C I C R R R C I I"],["Kernel/NIC tuning and latency on real hardware","C I AR C I I I C I I C I"],["TBT feed handler","A I C C I C R R C C I I"],["Latency benchmarks and wire-capture analysis","C I A R I I I R C I C I"],["Algo registration with the exchange (to verify)","C A I I R I I I I I I C"],["Security review of co-lo network and access","A C C I I I I I C R C I"],["Co-lo release and rollback","A I R R C I I I I I R I"]]},
+ {k:"P4",n:"Phase 4 · BSE, BSE co-lo, DR hardening",note:"Breadth and resilience. Chaos and DR drills are human-run; agents build the tooling and analyse results.",rows:[
+  ["BSE ETI gateway and EOBI handler","A I C C I C R R C C I I"],["Smart order routing policy","C AR I I C C R R C I I I"],["DR live-standby build","A I C R C C C C I C R I"],["DR drills and chaos tests","C C C AR C I I R I I R I"],["Glitch-framework reporting automation (to verify)","C A I C R I R I I I C C"],["BSE approvals (to verify)","C A I I R I I I I I I C"],["Periodic agent-permission and access review","A C I C I I I I I R C I"],["Production operations in market hours","I C C AR R - - - - - - -"]]}
+];
+PH.forEach(function(p){p.rows=p.rows.map(function(r){return {a:r[0],c:r[1].split(" ")};});});
+var curPh=0;
+var seg=document.getElementById("phSeg");
+PH.forEach(function(p,i){var b=document.createElement("button");b.textContent=p.n;b.className=i===0?"active":"";b.addEventListener("click",function(){curPh=i;Array.prototype.forEach.call(seg.children,function(x,j){x.classList.toggle("active",j===i);});renderRaci();});seg.appendChild(b);});
+function renderRaci(){
+  var p=PH[curPh];document.getElementById("phNote").textContent=p.note;
+  var h='<tr><th>Activity</th>'+COLS.map(function(c,i){return '<th class="'+(c[2]==="h"?"hum":"agt")+(i===5?" sepcol":"")+'" title="'+esc(c[1])+'">'+esc(c[0])+'<br><span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px">'+esc(c[1])+'</span></th>';}).join("")+'</tr>';
+  h+=p.rows.map(function(r){return '<tr><td>'+esc(r.a)+'</td>'+r.c.map(function(x,i){return '<td'+(i===5?' class="sepcol"':'')+'><span class="rc '+(x==="-"?"n":x)+'">'+x+'</span></td>';}).join("")+'</tr>';}).join("");
+  document.getElementById("raciTable").innerHTML=h;
+}
+renderRaci();
+
+/* ---------- guardrails ---------- */
+var GUARDS=[
+ ["NSE/BSE exchange simulator","Speaks the protocol and replays real behaviours (rejects, disconnects, partial fills, resend). Agents test against it all day; the real exchange is only touched by humans in test and mock windows."],
+ ["Deterministic journal replay","Every PR replays recorded days; any difference in state fails the build. It catches silent behaviour changes agents would not notice."],
+ ["Property-based and fuzz tests for every risk rule","Each rule has invariants (never accept an order that breaches X) checked over generated inputs, plus golden vectors approved by the risk owner."],
+ ["Strict CI gates","Unit, property/fuzz, simulator, replay, allocation and latency benchmarks, security scans, schema compatibility. Agents cannot edit gate thresholds."],
+ ["Spec traceability","Every rule links regulation → spec ID → code → test. An unmapped rule or an untested spec fails review."],
+ ["Independent review","The review agent is a separate agent and context from the author, and the human reviewer is mandatory for core, hot-path and risk changes."],
+ ["Least-privilege sandboxes","Agents work on branches in sandboxes with no production credentials, no exchange access and no ability to push to main."],
+ ["Audit trail of agent actions","Every agent action (prompt, files changed, commands, tests run) is logged and linked to the PR for later investigation."]
+];
+document.getElementById("guardCards").innerHTML=GUARDS.map(function(g){return '<div class="card"><b>'+esc(g[0])+'</b><div class="small muted" style="margin-top:4px">'+esc(g[1])+'</div></div>';}).join("");
+var TIERS=[
+ ["Write code, tests, docs and IaC in branches","ok","Autonomous (gated)"],
+ ["Run builds, simulator, replay and benchmarks in lab and test environments","ok","Autonomous"],
+ ["Open PRs, review PRs, triage scan findings","ok","Autonomous"],
+ ["Merge to main","ap","Human approval required"],
+ ["Change schemas, journal format or sharding key","ap","Human approval (tech lead)"],
+ ["Add or change a risk rule, margin logic or threshold","ap","Human approval (risk owner)"],
+ ["Deploy to UAT","ap","Agent runs it, human approves"],
+ ["Deploy to production","no","Human only"],
+ ["Change production limits, kill switches or square-off settings","no","Human only (maker-checker)"],
+ ["Exchange or regulator filings, empanelment, algo registration","no","Human only"]
+];
+document.getElementById("tierTable").innerHTML='<tr><th>Action</th><th>Tier</th></tr>'+TIERS.map(function(t){return '<tr><td>'+esc(t[0])+'</td><td><span class="pill '+t[1]+'">'+esc(t[2])+'</span></td></tr>';}).join("");
+var DONT=[
+ ["Touch production during market hours","No production credentials, shells or deploy rights. Incidents are handled by humans using runbooks; agents may analyse logs copied to a sandbox."],
+ ["Change risk limits, margin parameters or kill-switch state","Limits are configuration owned by the risk owner, changed through maker-checker by humans."],
+ ["Make regulatory or exchange submissions","Filings, empanelment, certification forms, algo registrations and any SEBI correspondence are human-only (process: to verify)."],
+ ["Approve their own work or waive gates","No agent merges its own change, edits gate thresholds, or marks a failing test as ignored."],
+ ["Access real client data or secrets","Test data is synthetic or anonymised; secrets are never in agent context."],
+ ["Interpret regulation on their own","Agents draft and propose; the risk and compliance owner decides what a circular means for the system."],
+ ["Trade or connect to live exchange sessions","Including test environments unless a human starts the session and supervises it."],
+ ["Skip review because 'it's only a small change'","Risk, hot-path and schema changes always need a human reviewer regardless of size."]
+];
+document.getElementById("dontCards").innerHTML=DONT.map(function(g){return '<div class="card" style="border-left:3px solid var(--bad)"><b>'+esc(g[0])+'</b><div class="small muted" style="margin-top:4px">'+esc(g[1])+'</div></div>';}).join("");
+
+/* ---------- risks / staffing ---------- */
+var RISKS=[
+ ["Plausible but wrong risk logic","An agent misreads a circular or SPAN detail; tests written by the same agent share the misunderstanding.","Risk owner approves specs and golden vectors; golden-file comparison against clearing outputs; separate test agent and review agent."],
+ ["Spec gaps filled by guesswork","Agents invent behaviour where the spec is silent.","Specs need explicit acceptance tests; agents must raise a spec question instead of guessing; review checks spec traceability."],
+ ["Unnoticed behaviour drift","Refactors change behaviour while tests still pass.","Deterministic replay diff on every PR; schema compatibility gate."],
+ ["Hot-path performance regressions","Small changes add allocations or locks.","Allocation and latency benchmark gates; CODEOWNERS on hot-path packages; measure on real hardware (human)."],
+ ["Review fatigue","Humans rubber-stamp large volumes of agent PRs.","Small PRs, review-agent summaries, required reviewers by area, sampling audits, limit WIP per reviewer."],
+ ["Security and supply chain","Malicious or vulnerable dependencies; prompt-injection via docs or circular text.","Dependency pinning and scanning, no network egress from sandboxes, treat external documents as untrusted input, no secrets in agent context."],
+ ["Over-trust and skill loss","Humans stop understanding the system they are accountable for.","Humans own design docs and write the hardest parts; incident drills run by humans; yearly deep-dive reviews."],
+ ["Exchange and regulator process delays","Certification and approvals are human-time bound and unaffected by agent speed.","Start approvals early (to verify timelines); plan phases around approval windows, not coding speed."],
+ ["Simulator fidelity","Passing the simulator but failing on the real exchange.","Compare simulator behaviour to every exchange mock session; feed discrepancies back as new scenarios."],
+ ["Tool or vendor dependency","Agent tooling changes or becomes unavailable.","Keep specs, tests and gates tool-agnostic and in the repo; humans can still read, build and operate everything."]
+];
+document.getElementById("riskTable").innerHTML='<tr><th>Risk</th><th>What can go wrong</th><th>Mitigation</th></tr>'+RISKS.map(function(r){return '<tr><td><b>'+esc(r[0])+'</b></td><td class="small">'+esc(r[1])+'</td><td class="small">'+esc(r[2])+'</td></tr>';}).join("");
+var STAFF=[["Phase 0",3,4,4,6,"Humans set design and build the guardrails"],["Phase 1",4,5,6,9,"Retail tier, first approvals and mock sessions"],["Phase 2",4,5,7,10,"SPAN and FIX in parallel; golden-file heavy"],["Phase 3",4,5,4,7,"Hardware-bound; humans on tuning and measurement"],["Phase 4",4,5,6,9,"BSE plus DR drills"]];
+document.getElementById("staffing").innerHTML=STAFF.map(function(s){
+  return '<div><b>'+s[0]+'</b></div><div><div class="small"><span class="bar" style="background:#f5a524;width:'+(s[2]*28)+'px;max-width:100%"></span> <span class="muted">'+s[1]+' to '+s[2]+' humans</span></div>'+
+  '<div class="small" style="margin-top:3px"><span class="bar" style="background:#4f8cff;width:'+(s[4]*28)+'px;max-width:100%"></span> <span class="muted">'+s[3]+' to '+s[4]+' concurrent agent workstreams</span></div><div class="small muted" style="margin-bottom:8px">'+esc(s[5])+'</div></div>';
+}).join("");
+
+/* ---------- stack ---------- */
+var STK=[
+ ["All Go","Very easy: simple language, fast compile, large training corpus, quick test loops.","GC is a risk on the co-lo path; the compiler won't catch data races, so rely on the race detector and review.","Co-lo latency targets are relaxed (tens of µs). Easiest for agents everywhere; one rule implementation."],
+ ["Go + C++","Go side easy; C++ side is where agents make memory-safety mistakes.","Two rule implementations to keep identical; C++ needs sanitizers, static analysis and stricter human review.","Highest risk for agent-written hot-path code. Needs shared golden vectors and sanitizer gates."],
+ ["Go + Rust","Go side easy; Rust compiler rejects whole classes of memory and race bugs, so it is a safety net for agent-written hot-path code.","Agents can loop on compiler errors, but unsafe blocks (kernel bypass) need human review. Two rule implementations.","Good balance: safety where it counts, speed of Go elsewhere. Keep unsafe code in small, human-reviewed modules."],
+ ["All Rust","Agents handle Rust well with fast compile-error feedback; slower for glue and back-office work.","Longer compile times and steeper learning curve for the human reviewers who must approve the code.","One rule implementation and one toolchain. Reviewer skills are the limiting factor."]
+];
+document.getElementById("stackTable").innerHTML='<tr><th>Option</th><th>How agents fare</th><th>Watch out for</th><th>Net</th></tr>'+STK.map(function(s){return '<tr><td><b>'+esc(s[0])+'</b></td><td class="small">'+esc(s[1])+'</td><td class="small">'+esc(s[2])+'</td><td class="small">'+esc(s[3])+'</td></tr>';}).join("");
+
+/* ---------- tabs ---------- */
+var TABS=["org","flow","raci","guard","risk","stack"];
+function showTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.classList.toggle("active",b.getAttribute("data-tab")===t);});
+  TABS.forEach(function(x){document.getElementById("tab-"+x).classList.toggle("active",x===t);});
+  if(t!=="flow")stopPlay();
+}
+Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.addEventListener("click",function(){showTab(b.getAttribute("data-tab"));});});
+window.__team={ROLES:ROLES,selectRole:selectRole,showTab:showTab,STEPS:STEPS,PH:PH,COLS:COLS,renderRaci:renderRaci};
+})();
+</script>
+</body>
+</html>
