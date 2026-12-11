@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail-only OMS/RMS plan: on-prem vs cloud vs hybrid</title>
+<style>
+:root{--bg:#0b0f17;--bg2:#111725;--card:#151c2c;--card2:#1b2437;--line:#26314a;--text:#e6ebf5;--muted:#9aa7c0;--dim:#6b7893;
+--oa:#f5a524;--ob:#4f8cff;--oc:#b388ff;--good:#34d399;--bad:#ff6b81;--cert:#ffd166;--radius:12px;
+--font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5}
+a{color:#8fb6ff}
+header{padding:20px 24px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1524,#0b0f17)}
+header h1{margin:0 0 4px;font-size:22px;font-weight:650}
+header p{margin:0 0 6px;color:var(--muted);font-size:14px}
+.links{font-size:13px;display:flex;flex-wrap:wrap;gap:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,15,23,.97);z-index:20}
+nav button.t{background:transparent;border:1px solid var(--line);color:var(--muted);padding:6px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px}
+nav button.t.active{background:var(--card2);color:var(--text);border-color:#3a4a6c}
+main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
+section.tab{display:none}section.tab.active{display:block}
+h2{font-size:19px;margin:6px 0 10px}h3{font-size:16px;margin:18px 0 8px}h4{margin:0 0 6px;font-size:14.5px}
+.muted{color:var(--muted)}.small{font-size:13px}.dim{color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:1000px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--muted);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.active{background:var(--card2);color:var(--text)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:6px 0 10px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.metric .v{font-size:23px;font-weight:650;font-family:var(--mono)}
+.metric .k{font-size:12.5px;color:var(--muted)}
+.est{color:var(--cert);font-size:11.5px;font-weight:600;border:1px solid rgba(255,209,102,.45);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.verify{color:#f5a524;font-size:11.5px;font-weight:600;border:1px solid rgba(245,165,36,.5);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.ok{color:#34d399;font-size:11.5px;font-weight:600;border:1px solid rgba(52,211,153,.5);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.callout{border-left:3px solid var(--ob);background:var(--card);padding:12px 14px;border-radius:8px;margin:10px 0}
+.callout.warn{border-left-color:var(--oa)}.callout.good{border-left-color:var(--good)}
+.wrap{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:8px;overflow-x:auto}
+svg{display:block}
+svg.dia{width:100%;min-width:1100px;height:auto}
+.gl{fill:var(--muted);font-size:11.5px;font-family:var(--font)}
+.gh{fill:var(--text);font-size:12px;font-weight:650;font-family:var(--font)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;background:var(--card)}
+td.num,th.num{text-align:right;font-family:var(--mono)}
+tr.tot td{font-weight:700;background:var(--card2)}
+ul.clean{padding-left:18px;margin:6px 0}ul.clean li{margin:3px 0}
+ul.pro{list-style:none;padding:0;margin:6px 0}ul.pro li{padding-left:20px;position:relative;margin:4px 0}
+ul.pro li:before{content:"+";position:absolute;left:3px;color:var(--good);font-weight:700}
+ul.con{list-style:none;padding:0;margin:6px 0}ul.con li{padding-left:20px;position:relative;margin:4px 0}
+ul.con li:before{content:"\2212";position:absolute;left:3px;color:var(--bad);font-weight:700}
+.tagA,.tagB,.tagC{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 9px;color:#0b0f17}
+.tagA{background:var(--oa)}.tagB{background:var(--ob)}.tagC{background:var(--oc)}
+.sl{display:grid;grid-template-columns:230px 1fr 40px;gap:10px;align-items:center;margin:4px 0;font-size:13px}
+.sl input{accent-color:#4f8cff;width:100%}
+.ctl{display:grid;grid-template-columns:260px 1fr 130px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.ctl input{accent-color:#4f8cff;width:100%}.ctl b{font-family:var(--mono)}
+.bar{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.track{height:18px;background:var(--bg2);border-radius:4px;overflow:hidden;display:flex;position:relative}
+.track i{display:block;height:100%}
+.mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;opacity:.8}
+.stk{display:flex;height:26px;border-radius:5px;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}
+.stk span{display:block;height:100%}
+.gantt{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:10px 12px}
+.grow{display:grid;grid-template-columns:350px 1fr;gap:10px;align-items:center;margin:3px 0;font-size:12.5px}
+.grow .lb{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gtr{position:relative;height:18px;background:linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/5% 100%;border-radius:3px}
+.gb{position:absolute;top:2px;height:14px;border-radius:3px;min-width:3px}
+.gb.v{background:repeating-linear-gradient(45deg,#ffd166 0 3px,#8a6b1f 3px 6px)}
+.gl2{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;opacity:.55}
+.gdia{position:absolute;top:1px;width:14px;height:14px;transform:rotate(45deg) scale(.7);background:#fff;border:2px solid #0b0f17}
+.gax{display:grid;grid-template-columns:350px 1fr;gap:10px;font-size:11.5px;color:var(--dim)}
+.gax div.ax{display:flex;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:6px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.win{font-weight:700}
+footer{color:var(--dim);font-size:12.5px;padding:20px 24px;border-top:1px solid var(--line)}
+code{font-family:var(--mono);font-size:.92em;background:var(--card2);padding:1px 5px;border-radius:4px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13.5px}
+.kv div.k{color:var(--muted)}
+.prof{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Retail-only OMS/RMS plan: on-prem vs cloud vs hybrid</h1>
+  <p>NSE + BSE cash and F&amp;O · retail apps/web + retail API/algo under SEBI's retail-algo framework · Go for everything · no institutional FIX, no co-lo HFT. Three deployment options compared on architecture, sizing, latency, timeline, cost, regulation and risk. Draft v0.1, 11 Dec 2026.</p>
+  <div class="links"><a href="index.html">← Architecture explainer</a><a href="phased-plan.html">Phased development &amp; deployment plan (full scope)</a><a href="agent-team.html">Human + AI agent team plan</a></div>
+</header>
+<nav>
+  <button class="t active" data-tab="rec">1 · Recommendation</button>
+  <button class="t" data-tab="core">2 · Retail core design</button>
+  <button class="t" data-tab="opts">3 · The three options</button>
+  <button class="t" data-tab="size">4 · Sizing</button>
+  <button class="t" data-tab="lat">5 · Latency</button>
+  <button class="t" data-tab="time">6 · Timeline &amp; team</button>
+  <button class="t" data-tab="cost">7 · Cost</button>
+  <button class="t" data-tab="reg">8 · Regulation</button>
+  <button class="t" data-tab="score">9 · Scorecard</button>
+  <button class="t" data-tab="src">10 · Sources &amp; gaps</button>
+</nav>
+<main>
+
+<section class="tab active" id="tab-rec">
+  <h2>Three ways to run a retail-only broker core</h2>
+  <div class="grid3">
+    <div class="card"><span class="tagA">A</span> <b>Fully on-prem</b><div class="small muted" style="margin-top:4px">Our racks (or rented colo racks) in a Mumbai-region DC, plus a DR site in another city. Everything, including the app tier, runs on our hardware. Exchange leased lines land directly on our gateways.</div></div>
+    <div class="card"><span class="tagB">B</span> <b>Cloud</b><div class="small muted" style="margin-top:4px">Everything in a MeitY-empanelled cloud (AWS Mumbai + Hyderabad as the worked example). Exchange lines still end at a small on-prem router rack, linked by Direct Connect. This is the pattern Dhan describes for DEXT.</div></div>
+    <div class="card"><span class="tagC">C</span> <b>Hybrid</b><div class="small muted" style="margin-top:4px">Order core (gateways, RMS shards, journal, exchange gateways) in a broker DC near the exchanges. Apps and API edge, analytics, back office, audit store and DR in the cloud. This is close to what Zerodha describes.</div></div>
+  </div>
+  <div class="metrics" id="recMetrics"></div>
+  <div class="callout good" id="recBox"></div>
+  <h3>Real-world anchors <span class="verify">all self-reported by the brokers; none independently audited</span></h3>
+  <div class="grid4" id="anchors"></div>
+  <h3>What would change this recommendation</h3>
+  <div class="grid2">
+    <div class="card"><ul class="clean small" id="flip"></ul></div>
+    <div class="callout warn small" id="gaps"></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-core">
+  <h2>Retail core design (identical in all three options)</h2>
+  <p class="small muted">One cell is the unit we deploy and scale. The core keeps our full-design rules: one writer per UCC shard, a replicated journal as the source of truth, and global limits handed to shards as budgets. The six DEXT lessons are folded in. Steps are numbered in box titles.</p>
+  <div class="wrap"><svg id="coreSvg" class="dia"></svg></div>
+  <h3>DEXT lessons, and where each one lives</h3>
+  <div class="tablewrap"><table id="lessons"></table></div>
+  <div class="grid3" style="margin-top:14px">
+    <div class="card"><h4>Kept from the full design</h4><ul class="clean small" id="kept"></ul></div>
+    <div class="card"><h4>Dropped for retail-only</h4><ul class="clean small" id="dropped"></ul></div>
+    <div class="card"><h4>Changed for retail-only</h4><ul class="clean small" id="changed"></ul></div>
+  </div>
+  <h3>Retail API / algo under SEBI's framework (what the core must enforce)</h3>
+  <div class="tablewrap"><table id="algoRules"></table></div>
+</section>
+
+<section class="tab" id="tab-opts">
+  <h2>The three options in detail</h2>
+  <div class="toolbar"><div class="seg" id="optSeg"></div><span class="small muted">Diagram colours: amber = on-prem, blue = cloud, green = DR, grey = exchange.</span></div>
+  <div class="wrap"><svg id="optSvg" class="dia"></svg></div>
+  <div class="grid2" style="margin-top:14px" id="optDetail"></div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><h4>Upsides</h4><ul class="pro small" id="optPro"></ul></div>
+    <div class="card"><h4>Downsides</h4><ul class="con small" id="optCon"></ul></div>
+  </div>
+  <h3>Side by side</h3>
+  <div class="tablewrap"><table id="cmpTable"></table></div>
+</section>
+
+<section class="tab" id="tab-size">
+  <h2>Sizing: servers or instances <span class="est">all counts are estimates</span></h2>
+  <div class="callout warn small">These counts come from a simple rule, not a measurement: <b>cells = max(2, ceil(peak orders/sec ÷ (cell capacity × target peak utilisation)))</b>. The per-cell capacity is an assumption that Phase 0 load tests must replace. Nothing here is a vendor quote.</div>
+  <div class="toolbar"><span class="small muted">Preset:</span><div class="seg" id="presetSeg"></div></div>
+  <div class="ctl"><span>Peak orders per second (whole broker)</span><input type="range" id="sP" min="5000" max="150000" step="1000"><b id="vP"></b></div>
+  <div class="ctl"><span>Cell capacity assumption (orders/sec)</span><input type="range" id="sC" min="10000" max="60000" step="1000"><b id="vC"></b></div>
+  <div class="ctl"><span>Target utilisation at peak</span><input type="range" id="sU" min="30" max="80" step="5"><b id="vU"></b></div>
+  <div class="metrics" id="sizeMetrics"></div>
+  <div class="tablewrap"><table id="sizeTable"></table></div>
+  <h3>Total servers / instances, against two reference points</h3>
+  <div id="sizeBars"></div>
+  <div class="small muted" id="sizeNotes"></div>
+</section>
+
+<section class="tab" id="tab-lat">
+  <h2>Latency: defined end to end, published at p99 and p99.9</h2>
+  <div class="callout small">DEXT publishes percentiles up to p98 and doesn't say where its clock starts and stops. We define six timestamps up front, publish p50, p99 and p99.9 for each interval, and report them per cell and per pool (retail, API/algo).</div>
+  <div class="tablewrap"><table id="latDefs"></table></div>
+  <h3>Design budget for the order path inside our systems (T0 to T3), p99 <span class="est">targets, not measurements</span></h3>
+  <div class="legend" id="latLegend"></div>
+  <div id="latBars"></div>
+  <div class="tablewrap" style="margin-top:12px"><table id="latTable"></table></div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><h4>How this compares with DEXT's published numbers</h4><ul class="clean small" id="latDext"></ul></div>
+    <div class="card"><h4>Why the options differ</h4><ul class="clean small" id="latWhy"></ul></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-time">
+  <h2>Phased timeline and team <span class="est">estimates</span></h2>
+  <div class="toolbar"><div class="seg" id="timeSeg"></div></div>
+  <div class="legend"><span><i style="background:#4f8cff"></i>build</span><span><i style="background:repeating-linear-gradient(45deg,#ffd166 0 3px,#8a6b1f 3px 6px)"></i>UAT / mock / approval (to verify)</span><span><i style="background:#34d399"></i>DR and resilience</span><span><i style="background:#b388ff"></i>post-launch increment</span><span><i style="background:#fff;width:2px"></i>full-scope plan ends at M19.5</span></div>
+  <div class="gantt" id="gantt"></div>
+  <h3>Go-live months, side by side</h3>
+  <div class="tablewrap"><table id="goLive"></table></div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><h4>Why retail-only is shorter than 19.5 months</h4><ul class="clean small" id="whyShort"></ul></div>
+    <div class="card"><h4>Why not shorter, and the risk</h4><ul class="clean small" id="whyNot"></ul></div>
+  </div>
+  <h3>Team size</h3>
+  <div class="tablewrap"><table id="teamTable"></table></div>
+</section>
+
+<section class="tab" id="tab-cost">
+  <h2>Cost structure</h2>
+  <div class="callout warn small">Only cloud list prices are grounded in public pages (listed in Sources). On-prem hardware, colo rent and exchange leased lines have no public price I could cite, so they are shown as relative levels, not rupees. No INR conversion is given, because I did not source an exchange rate.</div>
+  <div class="tablewrap"><table id="costTable"></table></div>
+  <h3>Cloud compute at list price, for the sizing on the previous tab <span class="est">estimate</span></h3>
+  <div id="costCalc"></div>
+</section>
+
+<section class="tab" id="tab-reg">
+  <h2>Regulatory fit</h2>
+  <p class="small muted">Each row was read from the primary document where I could open it. <span class="ok">read</span> means I read the text; <span class="verify">to verify</span> means I could not confirm it.</p>
+  <div class="tablewrap"><table id="regTable"></table></div>
+</section>
+
+<section class="tab" id="tab-score">
+  <h2>Scorecard</h2>
+  <div class="callout small">Scores run from 1 (worst) to 5 (best) and are my judgement from the evidence on the other tabs, not measurements. Change the weights, or pick a profile, to see whether the winner changes.</div>
+  <div class="prof"><span class="small muted" style="align-self:center">Profile:</span><div class="seg" id="profSeg"></div></div>
+  <div id="weights"></div>
+  <div class="tablewrap" style="margin-top:12px"><table id="scoreTable"></table></div>
+  <div class="callout good" id="scoreWin"></div>
+</section>
+
+<section class="tab" id="tab-src">
+  <h2>Sources and gaps</h2>
+  <div class="grid2">
+    <div class="card"><h4>Sources, and what each one was used for</h4><ul class="clean small" id="srcList"></ul></div>
+    <div class="callout warn small"><h4>Not verified</h4><ul class="clean" id="gapList"></ul></div>
+  </div>
+</section>
+
+</main>
+<footer>Retail-only plan v0.1 · estimates are labelled; regulatory rows cite the primary document where it could be opened · not legal advice · confirm exchange and SEBI positions with the compliance team before committing.</footer>
+<script>
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function vfy(s){return s.replace(/\(to verify\)/g,'<span class="verify">to verify</span>').replace(/\(est\.\)/g,'<span class="est">estimate</span>').replace(/\(read\)/g,'<span class="ok">read</span>');}
+function li(a){return a.map(function(x){return "<li>"+vfy(esc(x))+"</li>";}).join("");}
+function ulist(a){return '<ul class="clean">'+li(a)+'</ul>';}
+var NS="http://www.w3.org/2000/svg";
+function el(n,a,p){var x=document.createElementNS(NS,n);for(var k in a)x.setAttribute(k,a[k]);if(p)p.appendChild(x);return x;}
+function txt(p,x,y,s,cls,extra){var t=el("text",Object.assign({x:x,y:y,class:cls||"gl"},extra||{}),p);t.textContent=s;return t;}
+function segButtons(id,labels,cur,cb){var c=$(id);c.innerHTML="";labels.forEach(function(l,i){var b=document.createElement("button");b.textContent=l;if(i===cur)b.className="active";b.addEventListener("click",function(){Array.prototype.forEach.call(c.children,function(x){x.classList.remove("active");});b.classList.add("active");cb(i);});c.appendChild(b);});}
+
+/* ================= OPTIONS ================= */
+var OPTS=[
+ {id:"A",name:"Fully on-prem",tag:"tagA",color:"#f5a524"},
+ {id:"B",name:"Cloud",tag:"tagB",color:"#4f8cff"},
+ {id:"C",name:"Hybrid",tag:"tagC",color:"#b388ff"}
+];
+var optIdx=2;
+
+/* ================= SIZING ================= */
+var PRESETS=[{n:"Launch · 10k/s",P:10000},{n:"Growth · 50k/s",P:50000},{n:"Scale · 100k/s",P:100000}];
+var S={P:50000,cap:25000,util:50};
+function sizing(P,cap,util){
+  var cells=Math.max(2,Math.ceil(P/(cap*util/100)));
+  var app=6+Math.ceil(P/10000);
+  var dApp=Math.ceil(app/2),cApp=Math.max(3,Math.ceil(app/3));
+  var rows=[
+   {role:"Gateway + admission nodes",note:"2 per cell; DR runs 1 per cell (A) or 2 and scales up on failover (B, C)",A:[2*cells,cells],B:[2*cells,2],C:[2*cells,2]},
+   {role:"Core nodes: sequencer + RMS shards + journal",note:"2 per cell (active + hot standby); DR keeps both hot to replay the journal",A:[2*cells,2*cells],B:[2*cells,2*cells],C:[2*cells,2*cells]},
+   {role:"Exchange gateway nodes (NNF / ETI)",note:"1 per cell; each node is active for its own cell and standby for a neighbour's sessions",A:[cells,cells],B:[cells,cells],C:[cells,cells]},
+   {role:"Shared order-path services",note:"market-data feed, limits/budget service, control + reference data, drop copy and reconciliation",A:[8,4],B:[8,4],C:[8,4]},
+   {role:"Data and operations",note:"A: Postgres, audit store, observability, security. B: managed DB + observability instances. C: DB + observability in DC, managed analytics/audit in cloud",A:[8,4],B:[4,2],C:[7,2]},
+   {role:"App tier (Kubernetes nodes)",note:"auth, portfolio, notifications, console, reports, back-office adapters; grows with load, never below 6",A:[app,dApp],B:[app,cApp],C:[app,cApp]},
+   {role:"Perf lab and CI",note:"B builds it on demand; C keeps a small bare-metal lab for core tuning",A:[6,0],B:[0,0],C:[4,0]}
+  ];
+  var tot={};["A","B","C"].forEach(function(o){var p=0,d=0;rows.forEach(function(r){p+=r[o][0];d+=r[o][1];});tot[o]={pri:p,dr:d,all:p+d};});
+  var net={A:20,B:7,C:15};
+  return {cells:cells,app:app,rows:rows,tot:tot,net:net};
+}
+var PRICE={c6i4:{od:0.68,ri1:0.4502},metal:{od:6.464,ri1:4.2689},dx1:0.30,dx10:2.25,hrs:730};
+function cloudCost(sz){
+  var nB=sz.tot.B.all;
+  var appC=sz.app+3; /* cloud primary of C: app tier + 3 managed data/analytics instances */
+  var nC=appC+sz.tot.C.dr;
+  var coreB=4*sz.cells, coreC=2*sz.cells;
+  function mo(n,r){return Math.round(n*r*PRICE.hrs);}
+  function metalDelta(core,key){return Math.round(core*(PRICE.metal[key]-PRICE.c6i4[key])*PRICE.hrs);}
+  return {
+    B:{n:nB,od:mo(nB,PRICE.c6i4.od),ri:mo(nB,PRICE.c6i4.ri1),metalOd:metalDelta(coreB,"od"),metalRi:metalDelta(coreB,"ri1"),dx:Math.round(4*PRICE.dx10*PRICE.hrs),dxTxt:"4 × 10 Gbps dedicated ports (2 per site)"},
+    C:{n:nC,od:mo(nC,PRICE.c6i4.od),ri:mo(nC,PRICE.c6i4.ri1),metalOd:metalDelta(coreC,"od"),metalRi:metalDelta(coreC,"ri1"),dx:Math.round(4*PRICE.dx1*PRICE.hrs),dxTxt:"4 × 1 Gbps dedicated ports (2 per link)"}
+  };
+}
+
+/* ================= LATENCY ================= */
+var HOPS=[
+ {n:"Edge: TLS, OAuth/2FA, static-IP check, OPS meter",c:"#4f8cff",A:1.0,B:1.0,C:1.0},
+ {n:"Edge to core link",c:"#7aa7ff",A:0.1,B:0.3,C:1.5},
+ {n:"Admission (parallel) + speculative encode",c:"#22c1a5",A:0.3,B:0.4,C:0.3},
+ {n:"Sequence + journal, sync ack from hot standby",c:"#b388ff",A:0.3,B:1.5,C:0.3},
+ {n:"RMS shard (single writer, in memory)",c:"#ff8a3d",A:0.2,B:0.3,C:0.2},
+ {n:"Exchange gateway encode + send",c:"#f5a524",A:0.1,B:0.2,C:0.1},
+ {n:"Core to exchange-edge router",c:"#ff4d6d",A:0,B:1.0,C:0}
+];
+function hopTot(o){var t=0;HOPS.forEach(function(h){t+=h[o];});return Math.round(t*10)/10;}
+
+/* ================= CONTENT ================= */
+var ANCHORS=[
+ {t:"Dhan (cloud)",b:["DEXT's order and execution systems run on AWS EC2, with Direct Connect to the exchanges. The CTO says regulations require the exchange link to go through on-premises routers.","95% of orders under 25 ms (company-reported). Active-active across Mumbai (primary) and Bangalore (secondary) since Dec 2023.","Company says reserved instances for the 6-hour trading windows cut cost by 40%."],u:"https://aws.amazon.com/solutions/case-studies/dhan-case-study/",ul:"AWS case study"},
+ {t:"Zerodha (on-prem core, cloud apps)",b:["OMS on physical racks: 8 independent 'silos' across Mumbai and a Chennai DR site, on 58 servers (July 2024). That is about 7 servers per silo.","User-facing apps run on AWS across 3 availability zones in Mumbai.","Building its own OMS/RMS (Enigma); about half of trading activity migrated (Moneycontrol, Dec 2026)."],u:"https://zerodha.com/z-connect/business-updates/zerodhas-infrastructure-upgrades",ul:"Z-Connect post"},
+ {t:"Groww (backup path on another cloud)",b:["Groww Lite is a minimal trading path on a separate cloud provider, with its own DNS/CDN and its own light auth.","It writes into the same shared OMS, with users sharded deterministically across adapter/server pairs.","Lesson: keep a way to close positions that does not depend on the main platform's cloud."],u:"https://daily.dev/posts/groww-lite-building-a-disaster-resilient-trading-system-nwcdfnjb8",ul:"Groww Lite write-up"},
+ {t:"Upstox (Kubernetes on AWS)",b:["Rebuilt its platform ('Greenfield') on Kubernetes, moving off plain EC2, for availability, scaling, security and cost.","Migrated the exchange data-feed and charts apps first. The post does not describe the OMS.","Lesson: the app and data tier is where cloud elasticity pays first."],u:"https://medium.com/upstox-engineering/how-upstox-built-a-next-generation-trading-platform-1699d068f28c",ul:"Upstox engineering post"}
+];
+var FLIP=[
+ "Choose B (cloud) if NSE and BSE confirm in writing that exchange-facing gateways may run on cloud instances behind on-prem routers, and a Phase 0 benchmark on cloud instances meets the 5 ms p99 order-path budget with a cross-AZ synchronous journal.",
+ "Choose A (on-prem) if a 3-year cloud quote for the always-on core exceeds the on-prem total cost, and the team can hire network and data-centre engineers by month 2.",
+ "Stay on C but shrink the cloud footprint to the edge only if auditors or SEBI push back on cloud scope, or SEBI sets concentration limits on cloud providers (its framework says it may).",
+ "Move DR from cloud to a second DC if the DR exchange lines cannot be ordered in the cloud region's city in time (lead time to verify)."
+];
+var KEPT=["One writer per UCC shard; client margin and positions never race","Replicated journal as the source of truth; Kafka only downstream","Global limits (firm, segment, MWPL, index FutEq) as budgets handed to shards","Same rule set for every pool; one rules implementation","Hot standby with sync journal ack; async replication to DR; DR drills","Go for every service"];
+var DROPPED=["Institutional FIX gateway and client drop copies","Co-lo engine, TBT/EOBI feed handlers, kernel bypass, hardware timestamping","Strategy-adjacent risk library and per-algo OTR budgets for HFT","BSE co-lo","Dealer terminal and block/basket institutional flows","Surveillance models beyond retail rules (kept: OPS meter, algo-ID audit)"];
+var CHANGED=["Journal: the full design names Aeron (Java/C++), which is not Go. Retail-only uses a Go replicated log (a Raft-style library or in-house); benchmark it in Phase 0 (to verify).","Latency target is milliseconds, not microseconds: under 3 ms inside the OMS and under 50 ms at the edge in the full plan; this page budgets about 2 to 5 ms in-system.","Market data: a snapshot feed over the leased lines is enough for retail; no tick-by-tick feed (to verify with the exchange feed options).","Cell is now the deployment and scaling unit (full design scaled by shard hosts)."];
+var LESSONS=[
+ ["1. Parallel stateless admission checks, recorded as a bitmask and journaled","Receiver/admission stage in the gateway node runs the checks that need no client state (KYC flag, contract tradable, price band, freeze quantity, market status, connectivity) at once and sets one bit each. The all-bits-pass gate releases the order; the bitmask is written into the journal with the command.","In-system admission time is roughly the slowest check, not the sum. Every accept or reject carries a record of why (audit, SEBI queries). Stateful checks (margin, positions) stay in the shard."],
+ ["2. Build the exchange order while the checks run","The order builder encodes the NNF (NSE) or ETI (BSE) message the moment the order is parsed, in parallel with admission and the shard. It is released only after the gate opens.","Hides encode time on the happy path. Cost: wasted work on rejected orders, which is small for retail."],
+ ["3. Baskets and multi-leg orders as one margin decision; dedicated API/algo shard pools","A basket is sequenced as one command and the RMS shard evaluates the legs together, including hedge benefit between them. API/algo clients get their own pool of shards (their own OPS meter and algo-ID tagging) separate from app/web flow.","Avoids DEXT's reported race, where the second leg was rejected because the hedge had not yet realised. Isolates bursty API flow from the retail app. Small extra complexity in the RMS."],
+ ["4. Cells as the deployment unit","A cell is gateways + core nodes + exchange gateway for a range of UCCs. It has its own exchange sessions. Clients map to a cell by UCC range. We add cells, not bigger hosts. Budgets keep global limits correct across cells.","Blast radius is one cell (1/N of clients). Matches Zerodha's silo pattern. Each cell needs its own exchange session allocation (to verify)."],
+ ["5. Active-active delivered after active/standby","Phase 1 to 4 ship active/standby with async DR. The shard-ownership model (a lease per shard, fencing on the journal) is designed in from day one, so two sites can each own half the cells and stand by for the other.","Uses DR hardware productively, and cuts the idle DR estate. Hard to retrofit, so we design for it now but deliver it after DR hardening."],
+ ["6. Latency defined end to end, published at p99 and p99.9","Six timestamps (T0 to T5) are fixed in the design and exported per cell and per pool. We publish p50, p99 and p99.9, separately for the open and expiry-day windows.","DEXT's public numbers stop at p98 and the clock points are not stated. We set our own metric first, so tuning is measurable (see the Latency tab)."]
+];
+var ALGO=[
+ ["Static IP allow-list","Client gives one static IP, optionally a second for redundancy. Changes allowed once per calendar week. One IP maps to one client unless the clients are one family.","Edge checks the source IP; the cell gateway checks again"],
+ ["10 orders-per-second threshold","Set per exchange/segment. The broker may set a lower limit per client. Below it, an API client needs no registration; above it, the algo must be registered. Counted on the broker server's calendar second.","OPS meter at the edge and per client in the API pool; needs synced clocks"],
+ ["Algo-ID tagging","All algo orders, below and above the threshold, carry an exchange-issued identifier for audit.","Admission stage adds the tag; the order builder writes it into the NNF/ETI message"],
+ ["API keys","Multiple keys per client are allowed; non-registered algos run only through one predefined key.","Edge key table"],
+ ["Daily forced logout","All API sessions end before the next trading day starts.","Auth service; expect a login burst before the open"],
+ ["Authentication","OAuth with 2FA only; open APIs are not permitted; keys tied to a static IP.","Auth service in the app tier"],
+ ["Audit trail","At least 5 years, identifying the actual user for every API/algo order and trade.","Journal plus audit archive"],
+ ["Servers in India","Algo orders must be routed through broker servers located in India; the API/algo system must be located in India.","All three options (DR region also in India)"],
+ ["Exchange kill and RMS","The exchange can kill a rogue algo. API connectivity must have the broker's RMS checks.","Kill switch per pool; API pool RMS shards"]
+];
+
+var OPTD={
+A:{
+ sum:"Own racks in a colocation DC in the Mumbai region, plus a DR DC in another city. Cells run on tuned bare metal in active/standby pairs; the app tier runs on our own Kubernetes.",
+ net:["Exchange leased lines (primary + backup) land directly on our exchange gateways, at both sites.","Internet edge: multi-homed ISPs plus a DDoS scrubbing service.","NSE says the member provides its own lines and hardware at its own expense (NNF circular §1.1.4) (read)."],
+ dr:["Sync journal ack from a hot standby in the same DC; async replication to the DR DC.","Our target: RTO 30 minutes, RPO seconds. CSCRF ceiling: RTO 2 hours, RPO 15 minutes (read).","Active-active later through shard ownership across the two DCs."],
+ lat:"Best determinism. Single-DC order path; budget about "+"2.0 ms p99 in-system (estimate).",
+ sec:"Full control of keys, network and hosts. Physical security shifts to the colo operator. We must run or buy SOC monitoring.",
+ spike:"Capacity is bought for the peak and sits idle after. The app tier is the awkward part: DEXT's CTO describes a hundredfold jump in concurrent customers at the open, which means spare Kubernetes capacity we pay for all day.",
+ lock:"Low cloud lock-in. Exposure to hardware vendors, the colo contract and leased-line carriers.",
+ ops:"Highest. Hardware lifecycle, spares, firmware, rack and power, network engineering, patching, capacity planning, a second DC.",
+ reg:"The cloud framework does not apply: it treats a private cloud as on-premises. Cybersecurity, outsourcing and BCP/DR circulars apply instead (read). Colo hosting may count as outsourcing (to verify).",
+ pro:["Clearest exchange-connectivity position: lines end on our own gateways","Lowest and most predictable latency; no noisy neighbours","Full control of keys, network and data; simplest data-localisation story","No cloud concentration or exit-plan obligations","Mature pattern: Zerodha runs its OMS this way at about 7 servers per silo"],
+ con:["Slowest to first go-live: racks, servers and lines must be ordered and installed (est.)","Highest up-front cash, and a hardware refresh cycle","Spikes at the open need idle app-tier capacity","Largest ops team, including network and DC engineers","A real second DC for DR"]
+},
+B:{
+ sum:"Everything in AWS Mumbai (3 availability zones) except a small on-prem router rack that ends the exchange leased lines. DR is a pilot-light copy in AWS Hyderabad. Azure Central India (Pune, 3 zones) with a Chennai pair, or Google Cloud Mumbai, are alternatives (all three appear on MeitY's empanelment list).",
+ net:["AWS Direct Connect from Mumbai locations (e.g. Equinix MB1/MB2, Sify Rabale) to our router rack in a colo; leased lines from there to NSE and BSE (read).","Hyderabad DR uses Direct Connect at STT Hyderabad DC1 plus its own router rack and exchange lines.","Static public IPs through Elastic IPs, for the API allow-list (standard AWS feature; not checked here)."],
+ dr:["Sync journal ack across availability zones; async to Hyderabad. Pilot light: DR core and exchange gateways stay running, gateways and apps scale up on failover.","Our target: RTO 30 minutes, RPO seconds; CSCRF ceiling RTO 2 hours, RPO 15 minutes (read).","Active-active across two regions is the pattern Dhan describes (Mumbai + Bangalore)."],
+ lat:"Budget about 4.7 ms p99 in-system (estimate): cross-AZ sync journal and the Direct Connect hop dominate. Needs pinned cores and placement groups; measure in Phase 0.",
+ sec:"Shared responsibility. SEBI requires us to own keys, data and logs, encrypt data at rest, in motion and in use, and monitor with a SOC (read). Multi-tenant isolation is the provider's job to prove.",
+ spike:"Best fit for stateless tiers: edge, app tier and gateways autoscale in minutes. The stateful core cells cannot autoscale quickly, so they are pre-provisioned at the target utilisation. Reserved instances for the trading window cut cost (Dhan says 40%).",
+ lock:"Highest. The core is plain Go on VMs and stays portable, but managed databases and queues are lock-in. SEBI asks for an exit plan, CSP-agnostic design to be explored, and may cap how many regulated entities one provider serves (read).",
+ ops:"Lower infrastructure burden: no hardware. Needs cloud, security and cost-management skills, and a network engineer for the router racks.",
+ reg:"The whole order path falls under the cloud framework: MeitY-empanelled provider, data and logs (including DR) in India, we own the keys, SOC coverage, exit strategy, a responsibility matrix in the contract (read). No explicit exchange text on cloud-hosted gateways was found (to verify).",
+ pro:["Fastest to first go-live: no hardware to procure (est.)","No up-front capex beyond a small router rack","Elastic for the stateless tiers; pay for the open spike only while it lasts","DR in a second region is cheaper than a second DC; easy to rehearse by script","Smallest team of the three"],
+ con:["Exchange-facing gateways on cloud instances: the exchange position is not confirmed in writing (to verify)","Cross-AZ sync journal and the Direct Connect hop add latency and variance","Whole order path inside the cloud framework: more evidence, audits and contract annexes","Provider concentration risk and a mandatory exit plan","Always-on core compute is the most expensive part of the bill"]
+},
+C:{
+ sum:"Order core (gateways, RMS shards, journal, exchange gateways) in a broker DC or colo rack near the exchanges. Apps and API edge, analytics, back office and the audit store in AWS Mumbai. DR core in AWS Hyderabad (pilot light), or a second DC if the cloud DR lines cannot be ordered.",
+ net:["Exchange leased lines end on our gateways in the DC, as in option A.","Edge to core over a private link (Direct Connect or a VPN over leased line), two diverse paths.","Cloud DR in Hyderabad needs its own exchange lines and a router rack, as in option B (to verify lead time)."],
+ dr:["Primary: sync journal to a hot standby in the DC; async to cloud DR.","Our target: RTO 30 minutes, RPO seconds; CSCRF ceiling RTO 2 hours, RPO 15 minutes (read).","Cloud edge is multi-AZ and independent of the DC; if the private link fails, new orders stop but exits can be taken through a degraded path (to design)."],
+ lat:"Budget about 3.4 ms p99 in-system (estimate): one extra hop from cloud edge to DC, about 1.5 ms (estimate, measure it).",
+ sec:"Two environments to secure, but internet-facing code (apps, API edge) is kept away from the core. A compromised app tier still has to cross a narrow, authenticated private link to reach the order path.",
+ spike:"Spikes land on the cloud app tier and API edge, which autoscale. The core is pre-provisioned at the target utilisation, as in A.",
+ lock:"Moderate. Only stateless apps, analytics and DR are in the cloud; the core stays portable. Zerodha's split is the same.",
+ ops:"Medium to high. You need both skill sets, plus the private link as an extra failure domain to monitor.",
+ reg:"The cloud framework applies to the cloud parts (it names hybrid cloud as in scope) (read). The order core and exchange lines sit outside it, with the clearest exchange position, as in A.",
+ pro:["Exchange lines and order core under our direct control (clear compliance position)","Elastic where it matters: apps, API edge, analytics","DR cheaper than a second DC, and in a separate geography","Reduces blast radius: internet-facing code is separated from the core","Reversible: the core can move to cloud (B) or fully on-prem (A) without a rewrite"],
+ con:["Two environments, two skill sets, and a private link that must itself be redundant","Cloud framework obligations still apply to the cloud parts, on top of DC obligations","One extra network hop on every order (about 1.5 ms, est.)","First go-live is paced by the DC hardware, so no time saved against A (est.)","More moving parts to certify in the system audit"]
+}
+};
+
+var CMP=[
+ ["Where the order core runs","Own or colo racks, Mumbai region","AWS Mumbai (3 AZs), EC2","Broker DC or colo rack near exchange"],
+ ["Exchange lines end at","Our gateways","On-prem router rack, via Direct Connect","Our gateways"],
+ ["DR","Second DC, other city","AWS Hyderabad, pilot light","AWS Hyderabad, pilot light"],
+ ["App tier and API edge","Own Kubernetes","EKS, autoscaled","EKS in AWS, autoscaled"],
+ ["In-system latency budget (p99)","about 2.0 ms (est.)","about 4.7 ms (est.)","about 3.4 ms (est.)"],
+ ["First NSE cash go-live","about M7.5 (est.)","about M6.5 (est.)","about M8 (est.)"],
+ ["Up-front cash","High","Low","Medium"],
+ ["Always-on core compute cost","Lowest recurring","Highest recurring","Medium"],
+ ["Cloud framework applies to","Nothing","Everything","Cloud parts"],
+ ["Biggest risk","Slow hardware and line lead times","Exchange stance on cloud gateways not confirmed","Integration cost of two environments"]
+];
+
+var TIMES={
+A:{rows:[
+ ["Foundations: journal, sequencer, schemas, simulator, perf lab",0,2.5,"b"],
+ ["DC + DR racks, leased lines, hardware",1,4.5,"b"],
+ ["Retail core, gateways, cash RMS, NSE CM gateway",2,6,"b"],
+ ["NSE cash: UAT, mock, approval (to verify)",6,7.5,"v"],
+ ["F&O: SPAN, FutEq budgets, retail API/algo framework",5.5,9.5,"b"],
+ ["F&O: UAT, mock, approval (to verify)",9.5,11.5,"v"],
+ ["BSE: ETI gateway, reference data",8,11.5,"b"],
+ ["BSE: UAT, mock, approval (to verify)",11.5,13.5,"v"],
+ ["DR live-standby build, drills, chaos tests",10,15.5,"d"],
+ ["Active-active shard ownership (increment)",15.5,18,"p"]],
+ ms:[[7.5,"NSE cash"],[11.5,"NSE F&O + API/algo"],[13.5,"BSE"],[15.5,"DR hardened"],[18,"Active-active"]],range:"M14 to M19"},
+B:{rows:[
+ ["Foundations: journal, sequencer, schemas, simulator, CI",0,2.5,"b"],
+ ["Cloud landing zone: CSP contract, SOC, key custody, exit plan",0.5,3.5,"b"],
+ ["Router rack, Direct Connect, leased lines (lead time to verify)",1,4,"b"],
+ ["Retail core, gateways, cash RMS, NSE CM gateway",2,5.5,"b"],
+ ["NSE cash: UAT, mock, approval (to verify)",5.5,6.5,"v"],
+ ["F&O: SPAN, FutEq budgets, retail API/algo framework",5.5,9.5,"b"],
+ ["F&O: UAT, mock, approval (to verify)",9.5,11,"v"],
+ ["BSE: ETI gateway, reference data",7.5,11,"b"],
+ ["BSE: UAT, mock, approval (to verify)",11,13,"v"],
+ ["DR (Hyderabad) build, drills, chaos tests",9,14.5,"d"],
+ ["Active-active across two regions (increment)",14.5,16.5,"p"]],
+ ms:[[6.5,"NSE cash"],[11,"NSE F&O + API/algo"],[13,"BSE"],[14.5,"DR hardened"],[16.5,"Active-active"]],range:"M13 to M17"},
+C:{rows:[
+ ["Foundations: journal, sequencer, schemas, simulator, perf lab",0,2.5,"b"],
+ ["Cloud landing zone, edge and app tier",0.5,4,"b"],
+ ["DC/colo rack, leased lines, hardware",1,4.5,"b"],
+ ["Private link cloud to DC, two diverse paths",3,5,"b"],
+ ["Retail core, gateways, cash RMS, NSE CM gateway",2,6,"b"],
+ ["NSE cash: UAT, mock, approval (to verify)",6.5,8,"v"],
+ ["F&O: SPAN, FutEq budgets, retail API/algo framework",5.5,9.5,"b"],
+ ["F&O: UAT, mock, approval (to verify)",9.5,11.5,"v"],
+ ["BSE: ETI gateway, reference data",8,11.5,"b"],
+ ["BSE: UAT, mock, approval (to verify)",11.5,13.5,"v"],
+ ["Cloud DR build, drills, chaos tests",10,15,"d"],
+ ["Active-active shard ownership (increment)",15,17.5,"p"]],
+ ms:[[8,"NSE cash"],[11.5,"NSE F&O + API/algo"],[13.5,"BSE"],[15,"DR hardened"],[17.5,"Active-active"]],range:"M14 to M18"}
+};
+var WHYSHORT=[
+ "The full plan's critical path to M19.5 runs through co-lo: rack and cross-connect lead time, the colo engine, TBT feed, latency tuning, algo registration, then BSE co-lo and its approvals (about 4 months of that chain disappears).",
+ "No institutional FIX gateway, dealer terminal or HFT risk library to build and certify.",
+ "BSE ETI work can start around M8 instead of M13, because the team is no longer serialised behind co-lo.",
+ "Fewer sites: no co-lo racks at either exchange, so fewer exchange approvals."
+];
+var WHYNOT=[
+ "The remaining critical chain is unchanged: foundations (2.5 months), NSE cash approval, then the SPAN engine and its 30-day golden-file back-test, then BSE and DR drills.",
+ "Dhan reports 18 to 24 months to build a retail trading engine, from April 2021, moving to DEXT in Nov 2022, then tuning through 2024. Our 14 to 16 months relies on AI agents and a smaller scope; treat the upper end of each range as the plan until Phase 0 proves the core.",
+ "Exchange approvals and leased-line lead times are not in our control (to verify). B saves about a month only if those lead times are not the long pole.",
+ "Hardware, cloud onboarding and exchange mock testing add the same calendar time whichever option is chosen; they only differ in who does the work."
+];
+var TEAMS=[
+ ["A · on-prem","about 14 (6 at start)","4 to 5","Adds 3 network and DC engineers and 2 SRE for hardware, rack, power and lines"],
+ ["B · cloud","about 11 (6 at start)","3 to 4","Adds 2 cloud/platform, 2 SRE, 1 cloud security; one network engineer for the router racks"],
+ ["C · hybrid","about 13 (6 at start)","4 to 5","Both skill sets; 1 more engineer to own the private link and failover"]
+];
+var COSTROWS=[
+ ["Up-front cash (capex)","High: servers, NICs, switches, firewalls, routers, racks; two sites","Low: a small router rack at each site","Medium: core servers, routers, one DC; cloud is pay-as-you-go"],
+ ["Recurring compute","Low per unit once bought; hardware refresh every few years","Highest per unit: always-on core on instances; reserved terms cut it (Dhan says 40%)","Medium: core on own hardware, edge and DR on instances"],
+ ["Network and connectivity","Leased lines at two sites; ISPs; DDoS service; colo cross-connects","Leased lines + Direct Connect ports (1 Gbps $0.30/h, 10 Gbps $2.25/h list) + data transfer out","Leased lines + a private link to the cloud"],
+ ["Data centre / colo","Rack space, power, cooling at two sites","Router racks only","One DC rack footprint, plus a small DR router rack"],
+ ["DR","Full second site, hot enough to replay the journal","Pilot light: core and exchange gateways only, rest scripted","Pilot light in cloud"],
+ ["Staffing","Largest (DC and network engineers)","Smallest","Medium"],
+ ["Cost of the open and expiry-day spikes","Idle capacity all day","Pay for autoscaled instances only while needed","App tier elastic; core pre-provisioned"],
+ ["Cost of changing your mind","Hardware is sunk; moving to cloud later is a re-platform of ops, not code","Egress and managed-service lock-in; the Go core stays portable","Lowest: core can move either way"],
+ ["Compliance overhead","Baseline CSCRF and exchange audits","Baseline plus cloud framework: contract annexes, exit plan, SOC for cloud, reporting","Baseline plus cloud framework for the cloud parts"]
+];
+var REG=[
+ ["SEBI cloud framework for regulated entities (6 Mar 2023, SEBI/HO/ITD/ITD_VAPT/P/CIR/2023/033): scope","Applies to stock brokers. Public and community cloud are allowed subject to its conditions. A private cloud counts as on-premises and is governed by other circulars. A hybrid cloud is in scope.","ok","Not applicable (other circulars apply)","Applies to everything","Applies to cloud parts"],
+ ["Provider selection","Only MeitY-empanelled providers, with a data centre holding a valid STQC audit. MeitY's list shows AWS (Mumbai, Hyderabad), Microsoft (Chennai, Mumbai, Pune), Google (Mumbai, Noida) and Oracle (Navi Mumbai, Hyderabad), all marked audited to 31/03/2029.","ok","n/a","Required","Required for cloud parts"],
+ ["Data localisation and ownership","Data, including logs and DR/near-DR copies, must stay within India's legal boundaries. We keep ownership of data, encryption keys and logs; the provider works only in a fiduciary capacity.","ok","Our own sites in India","Mumbai + Hyderabad regions keep this; we hold the keys","Same for cloud parts"],
+ ["Security controls and SOC","Data encrypted at rest, in motion and in use; multi-tenant isolation assessed; cloud deployments monitored by a SOC (own, third-party or managed). CSCRF repeats data-in-use encryption for cloud.","ok","CSCRF baseline","Extra: in-use encryption, tenant isolation proof","Extra for cloud parts"],
+ ["Lock-in, concentration and exit","Assess lock-in and concentration risk before and during the contract; explore CSP-agnostic, multi-cloud-ready design; have an exit strategy and data portability; SEBI may set concentration limits on how many regulated entities one provider serves.","ok","n/a","Highest exposure","Moderate"],
+ ["Responsibility and contract","We stay accountable for everything. No 'joint or shared ownership' of any function: a responsibility matrix is annexed to the agreement and checked in the system audit. Compliance is reported through the system, cyber and VAPT audits; no separate report.","ok","Colo / carrier contracts","Heavy","Medium"],
+ ["CSCRF (SEBI, 20 Aug 2024): disaster recovery","Declare a disaster within 30 minutes of a critical-system disruption; RTO 2 hours; RPO 15 minutes; mandatory for all regulated entities. Scenario-based cyber-resilience tests at least twice a financial year; isolated, immutable backups.","ok","DR site must prove it","Cross-region DR is easy to rehearse","Cloud DR as in B"],
+ ["CSCRF: size category and SOC","Stock brokers are categorised by active clients: mid-size above 50,000 up to 5,00,000, qualified above 5,00,000 or if SEBI names them a qualified broker. A SOC is mandated except for small client-based brokers with under 100 clients; the NSE/BSE Market SOC is an option. Later SEBI circulars may amend this (to verify).","verify","Same","Same","Same"],
+ ["CSCRF: hosted-service specification","Any IT/SaaS provider hosting services must run Tier-4-equivalent data centres, with no remote kill switch. Matters if we buy a managed OMS or managed service; whether it reaches a plain rented colo rack is not clear.","verify","Check with colo contract","Check for managed services","Check for managed services"],
+ ["SEBI retail algo framework (4 Feb 2025) and NSE standards (NSE/INVG/67858, 5 May 2025; consolidated NNF circular NSE/INVG/73992, 30 Apr 2026)","Static IP allow-list per client; 10 orders-per-second threshold per exchange/segment; algo-ID tagging; OAuth + 2FA; no open APIs; sessions logged out daily; audit trail of at least 5 years; algo orders routed through broker servers located in India; system located in India.","ok","Meets with fixed IPs on our edge","Fixed public IPs needed (Elastic IPs); region in India","Same as B for the edge"],
+ ["Exchange rules on connecting from the cloud","The NNF circular says the member provides all lines, cabling and hardware at its expense and builds the CTCL set-up at its premises (older wording). A text search of the 30 Apr 2026 circular found no mention of cloud. Dhan's CTO says the exchange link must go through on-prem routers. I found no BSE text on this.","verify","Clear: lines end on our hardware","Ask NSE/BSE in writing before committing","Clear for the core; cloud edge is not exchange-facing"],
+ ["Exchange system audit","Auditor certificates for IBT, STWT, DMA and SOR cover risk management, security policy, capacity management, DR and backups, and vulnerability testing.","ok","Standard","Standard, plus cloud evidence","Standard, plus cloud evidence for cloud parts"]
+];
+var CRIT=[
+ ["Time to first go-live",{A:2,B:4,C:3}],
+ ["Up-front cash",{A:1,B:5,C:3}],
+ ["Recurring cost at scale",{A:4,B:2,C:3}],
+ ["Latency determinism of the core",{A:5,B:3,C:4}],
+ ["Elasticity at open and expiry",{A:2,B:5,C:4}],
+ ["Regulatory effort (fewer new obligations)",{A:4,B:2,C:3}],
+ ["Exchange-connectivity certainty",{A:5,B:3,C:5}],
+ ["Operations burden (lower is better)",{A:2,B:4,C:3}],
+ ["Lock-in and concentration risk",{A:4,B:2,C:3}],
+ ["Security control of data and keys",{A:5,B:3,C:4}],
+ ["DR simplicity and cost",{A:2,B:4,C:4}]
+];
+var PROFILES=[
+ {n:"Balanced",w:[4,3,3,4,3,4,4,3,3,3,3]},
+ {n:"Speed to market",w:[5,4,2,2,4,3,3,4,2,2,3]},
+ {n:"Cost control",w:[3,5,5,2,3,3,3,4,3,2,3]},
+ {n:"Compliance first",w:[2,2,2,4,2,5,5,2,5,5,3]},
+ {n:"Latency first",w:[2,2,3,5,3,3,5,3,3,3,3]}
+];
+var SOURCES=[
+ ["SEBI, Framework for Adoption of Cloud Services by SEBI Regulated Entities, 6 Mar 2023 (PDF read in full)","https://www.sebi.gov.in/sebi_data/attachdocs/mar-2023/1678112480131.pdf"],
+ ["SEBI, Cybersecurity and Cyber Resilience Framework (CSCRF), 20 Aug 2024 (PDF read: cloud, DR, SOC, categories)","https://www.sebi.gov.in/sebi_data/attachdocs/aug-2024/1724326790365.pdf"],
+ ["NSE/INVG/67858, Safer participation of retail investors in algorithmic trading, 5 May 2025 (read)","https://nsearchives.nseindia.com/content/circulars/INVG67858.pdf"],
+ ["NSE/INVG/73992, Consolidated Circular for the Non-Neat Frontend (NNF) Facility, 30 Apr 2026 (read; searched for cloud)","https://avantiscdnprodstorage.blob.core.windows.net/legalupdatedocs/55485/NSE-Consolidated-Circular-on-NonNEAT-Frontend-NNF-Facility-APR302026.pdf"],
+ ["MeitY AMBUD, empanelled cloud service providers list","https://ambud.meity.gov.in/empaneledCsp"],
+ ["Dhan on AWS: AWS case study (EC2, Aurora, Direct Connect, on-prem routers, 95% under 25 ms)","https://aws.amazon.com/solutions/case-studies/dhan-case-study/"],
+ ["Dhan: update on scaling (active-active Mumbai + Bangalore, Dec 2023)","https://madefortrade.in/t/dhan-update-on-scaling-up-our-technology-stack-network-and-infrastructure/20922/1"],
+ ["Dhan: Decoding DEXT (architecture, parallel RMS, margin race thread)","https://madefortrade.in/t/decoding-dext-technology-architecture-behind-our-in-house-exchange-trading-system/45818"],
+ ["Zerodha: infrastructure upgrades (8 silos, 58 servers, AWS apps), July 2024","https://zerodha.com/z-connect/business-updates/zerodhas-infrastructure-upgrades"],
+ ["Moneycontrol: Zerodha moves its OMS/RMS in-house (Enigma), 1 Dec 2026","https://www.moneycontrol.com/technology/zerodha-builds-own-oms-rms-and-charting-platform-as-ai-accelerates-software-development-article-14092682.html"],
+ ["Groww Lite: disaster-resilient trading path","https://daily.dev/posts/groww-lite-building-a-disaster-resilient-trading-system-nwcdfnjb8"],
+ ["Upstox engineering: Greenfield on Kubernetes","https://medium.com/upstox-engineering/how-upstox-built-a-next-generation-trading-platform-1699d068f28c"],
+ ["AWS Direct Connect pricing (port hours: 1 Gbps $0.30/h, 10 Gbps $2.25/h)","https://aws.amazon.com/directconnect/pricing/pay-as-you-go/"],
+ ["AWS Direct Connect locations (Mumbai, Chennai, Hyderabad)","https://aws.amazon.com/directconnect/locations/"],
+ ["c6i.4xlarge Mumbai list price, $0.68/h on demand, $0.4502/h 1-year (third-party aggregator)","https://trucost.cloud/instances/ec2/ap-south-1/c6i.4xlarge"],
+ ["m6i.metal Mumbai list price, $6.464/h on demand, $4.2689/h 1-year (third-party aggregator)","https://trucost.cloud/instances/ec2/ap-south-1/m6i.metal"],
+ ["AWS Hyderabad region (ap-south-2), 3 availability zones","https://aws.amazon.com/blogs/aws/now-open-the-30th-aws-region-asia-pacific-hyderabad-region-in-india/"],
+ ["Azure regions list (Central India, Pune, 3 zones; India South Central, Hyderabad)","https://learn.microsoft.com/en-us/azure/reliability/regions-list"],
+ ["Google Cloud regions and zones (asia-south1, Mumbai)","https://docs.cloud.google.com/compute/docs/regions-zones"]
+];
+var GAPS=[
+ "No explicit NSE or BSE text on running exchange-facing gateways on cloud instances. The NSE NNF circular of 30 Apr 2026 has no mention of cloud; the BSE position was not found. Dhan's practice suggests it is accepted with on-prem routers, but get it in writing.",
+ "Whether SEBI or the exchanges changed the cloud framework or CSCRF after the versions read here.",
+ "Exchange leased-line lead times and prices (NSE publishes connectivity costing; not read).",
+ "Server and colo prices: none cited, so on-prem cost is relative only. No INR conversion for cloud prices.",
+ "Instance prices come from a third-party aggregator, not the AWS price list; the Direct Connect prices are from AWS.",
+ "All latency numbers are design budgets. In particular the 1.5 ms cross-AZ sync cost and the 1.5 ms cloud-to-DC hop are guesses to measure in Phase 0.",
+ "Per-cell capacity of 25,000 orders/sec is an assumption, not a benchmark. Whether a Go replicated log sustains it is open.",
+ "Whether Dhan's Bangalore secondary site runs on AWS is not stated in the sources.",
+ "Whether a rented colo rack counts as outsourcing under SEBI's outsourcing rules was not checked."
+];
+
+/* ================= DIAGRAMS ================= */
+function diagram(svgId,spec){
+  var t=$(svgId);while(t.firstChild)t.removeChild(t.firstChild);
+  t.setAttribute("viewBox","0 0 "+spec.w+" "+spec.h);
+  var mid="arw-"+svgId;
+  var defs=el("defs",{},t);var mk=el("marker",{id:mid,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"6",markerHeight:"6",orient:"auto-start-reverse"},defs);el("path",{d:"M0,0 L10,5 L0,10 z",fill:"#8a97b3"},mk);
+  var gs={};
+  spec.boxes.forEach(function(b){
+    var parent=b.parent?gs[b.parent]:t;
+    var g=el("g",{},parent);gs[b.id]=g;
+    el("rect",{x:b.x,y:b.y,width:b.w,height:b.h,rx:b.parent?"8":"12",fill:b.parent?"#1b2437":"#151c2c",stroke:b.c||"#8a97b3","stroke-width":b.parent?"1.2":"1.6","stroke-dasharray":b.dash?"5 4":""},g);
+    txt(g,b.x+12,b.y+20,b.t,"gh");
+    (b.l||[]).forEach(function(l,i){txt(g,b.x+12,b.y+42+i*17,l,"gl");});
+  });
+  var labels=[];
+  spec.edges.forEach(function(e){
+    var d="M"+e.p.map(function(q){return q[0]+","+q[1];}).join(" L");
+    var a={d:d,fill:"none","stroke-width":"1.6",stroke:"#8a97b3","marker-end":"url(#"+mid+")"};
+    if(e.dash)a["stroke-dasharray"]="5 4";
+    if(e.both)a["marker-start"]="url(#"+mid+")";
+    el("path",a,t);
+    if(e.lab)labels.push(e);
+  });
+  labels.forEach(function(l){
+    var e=txt(t,l.lx,l.ly,l.lab,"gl",{"text-anchor":l.a||"middle",fill:"#c3cde0"});
+    var b=e.getBBox();
+    if(!b.width){b={x:l.lx-l.lab.length*3.2,y:l.ly-11,width:l.lab.length*6.4,height:13};}
+    var r=el("rect",{class:"pillbg",x:b.x-6,y:b.y-3,width:b.width+12,height:b.height+6,rx:"5",fill:"#111725",stroke:"#26314a","stroke-width":"1"},t);
+    t.insertBefore(r,e);
+  });
+}
+var GRY="#9aa7c0",AMB="#f5a524",BLU="#4f8cff",GRN="#34d399",LBL="#8a97b3";
+function coreSpec(){return {w:1300,h:520,boxes:[
+ {id:"cl",x:20,y:70,w:150,h:150,t:"Clients",l:["Retail app + web","API / algo clients","(static IP, API key)"],c:GRY},
+ {id:"edge",x:260,y:70,w:190,h:150,t:"1 Edge",l:["TLS, OAuth + 2FA","static-IP allow-list","OPS meter (10/s/exch.)","pool: retail | API/algo"],c:BLU},
+ {id:"cell",x:480,y:30,w:600,h:340,t:"Cell k: a group of UCC shards, own exchange sessions",l:[],c:LBL,dash:true},
+ {id:"adm",parent:"cell",x:500,y:70,w:190,h:130,t:"2 Admission (parallel)",l:["KYC, tradable, bands","freeze qty, mkt status","connectivity health","-> pass/fail bitmask"],c:BLU},
+ {id:"bld",parent:"cell",x:500,y:220,w:190,h:120,t:"3 Order builder",l:["encodes the NNF/ETI","message while checks run","released on all-pass"],c:BLU},
+ {id:"core",parent:"cell",x:730,y:70,w:190,h:270,t:"4 Core node",l:["single writer per UCC","Sequencer","RMS: margin, positions","pools: retail | API/algo","baskets = 1 margin call","budget slices (global)"],c:BLU},
+ {id:"jr",parent:"cell",x:950,y:70,w:120,h:130,t:"5 Journal",l:["replicated log","sync to standby","async to DR","bitmask kept"],c:"#b388ff"},
+ {id:"xgw",parent:"cell",x:950,y:220,w:120,h:120,t:"6 Exchange gw",l:["NNF (NSE)","ETI (BSE)","active+standby"],c:AMB},
+ {id:"dr",x:1130,y:60,w:150,h:110,t:"DR site",l:["journal replica","(async)","active-active later"],c:GRN},
+ {id:"ex",x:1130,y:220,w:150,h:120,t:"NSE / BSE",l:["cash + F&O","leased lines","primary + backup"],c:GRY},
+ {id:"sh",x:480,y:410,w:800,h:90,t:"Shared services (per site)",l:["Budget / limits service, reference data, drop copy to back office, audit store (5 years)","Risk console, kill switches, observability, SOC feed"],c:LBL}
+],edges:[
+ {p:[[170,145],[258,145]],lab:"HTTPS / WSS",lx:214,ly:133},
+ {p:[[450,120],[498,120]]},
+ {p:[[450,190],[470,190],[470,280],[498,280]],dash:true},
+ {p:[[690,135],[728,135]]},
+ {p:[[690,280],[728,280]],dash:true},
+ {p:[[920,135],[948,135]],both:true},
+ {p:[[920,280],[948,280]]},
+ {p:[[1070,135],[1128,135]]},
+ {p:[[1070,280],[1128,280]]}
+]};}
+function optSpec(i){
+ var cl={id:"cl",x:20,y:70,w:160,h:90,t:"Clients",l:["Apps, web,","API / algo clients"],c:GRY};
+ if(i===0)return {w:1300,h:500,boxes:[cl,
+  {id:"dc",x:260,y:30,w:560,h:430,t:"Primary DC: own racks or colo, Mumbai region",l:[],c:AMB},
+  {id:"edge",parent:"dc",x:280,y:70,w:220,h:90,t:"Edge tier",l:["LB, WAF, API gateway","static-IP allow-list"],c:AMB},
+  {id:"app",parent:"dc",x:280,y:180,w:220,h:110,t:"App tier (own Kubernetes)",l:["auth, portfolio, notify","console, reports","back-office adapters"],c:AMB},
+  {id:"data",parent:"dc",x:280,y:310,w:220,h:130,t:"Data and operations",l:["Postgres, audit store (5 yrs)","observability, SOC feed","isolated, immutable backups"],c:AMB},
+  {id:"cells",parent:"dc",x:540,y:70,w:260,h:170,t:"Order path: cells x N",l:["gateway + admission x2","core node x2 (active + standby)","exchange gateway x1","UCC ranges per cell"],c:AMB},
+  {id:"sh",parent:"dc",x:540,y:260,w:260,h:180,t:"Shared order services",l:["budgets / limits service","reference data, market feed","drop copy, reconciliation","kill switches, risk console"],c:AMB},
+  {id:"ex",x:960,y:60,w:170,h:110,t:"NSE and BSE",l:["cash + F&O","NNF / ETI sessions"],c:GRY},
+  {id:"dr",x:940,y:250,w:340,h:200,t:"DR DC: another city",l:["journal replica (async)","gateway, core, exchange gw","app tier at half size","own exchange lines","warm now; live-standby later"],c:GRN}
+ ],edges:[
+  {p:[[180,115],[278,115]],lab:"HTTPS",lx:220,ly:103},
+  {p:[[500,115],[538,115]]},
+  {p:[[800,140],[958,140]],lab:"leased lines x2",lx:889,ly:128},
+  {p:[[820,350],[938,350]],both:true,lab:"async journal",lx:879,ly:338},
+  {p:[[1045,248],[1045,172]],lab:"DR lines",lx:1053,ly:214,a:"start"}
+ ]};
+ if(i===1)return {w:1300,h:500,boxes:[cl,
+  {id:"cloud",x:260,y:30,w:560,h:430,t:"AWS Mumbai (ap-south-1): 3 availability zones",l:[],c:BLU},
+  {id:"edge",parent:"cloud",x:280,y:70,w:220,h:90,t:"Edge tier",l:["CDN, WAF, ALB, API gateway","Elastic IPs (static)"],c:BLU},
+  {id:"app",parent:"cloud",x:280,y:180,w:220,h:110,t:"App tier (EKS, autoscaled)",l:["auth, portfolio, notify","console, reports","back-office adapters"],c:BLU},
+  {id:"data",parent:"cloud",x:280,y:310,w:220,h:130,t:"Data and operations",l:["Aurora, S3 (India regions)","logs, SOC feed","cross-region backups"],c:BLU},
+  {id:"cells",parent:"cloud",x:540,y:70,w:260,h:170,t:"Order path: cells x N (EC2)",l:["gateway + admission x2","core node x2, in two AZs","exchange gateway x1","pinned cores, placement groups"],c:BLU},
+  {id:"sh",parent:"cloud",x:540,y:260,w:260,h:180,t:"Shared order services (EC2)",l:["budgets / limits service","reference data, market feed","drop copy, reconciliation","kill switches, risk console"],c:BLU},
+  {id:"rt",x:930,y:90,w:170,h:120,t:"Exchange-edge rack",l:["on-prem, in a colo","routers, firewalls","line termination"],c:AMB},
+  {id:"ex",x:1150,y:90,w:130,h:120,t:"NSE and BSE",l:["cash + F&O","leased lines"],c:GRY},
+  {id:"dr",x:940,y:270,w:340,h:190,t:"AWS Hyderabad (ap-south-2): DR",l:["pilot light: core x2 per cell","exchange gateway x1 per cell","journal receiver (async)","gateways + apps scale up","own router rack + exchange lines"],c:GRN}
+ ],edges:[
+  {p:[[180,115],[278,115]],lab:"HTTPS",lx:220,ly:103},
+  {p:[[500,115],[538,115]]},
+  {p:[[800,150],[928,150]],lab:"Direct Connect",lx:875,ly:138},
+  {p:[[1100,150],[1148,150]]},
+  {p:[[820,360],[938,360]],both:true,lab:"async journal",lx:879,ly:348},
+  {p:[[1215,268],[1215,212]],lab:"DR lines",lx:1223,ly:244,a:"start"}
+ ]};
+ return {w:1300,h:520,boxes:[{id:"cl",x:20,y:70,w:140,h:90,t:"Clients",l:["Apps, web,","API / algo clients"],c:GRY},
+  {id:"cloud",x:230,y:30,w:290,h:440,t:"AWS Mumbai: edge, apps, data",l:[],c:BLU},
+  {id:"edge",parent:"cloud",x:250,y:70,w:250,h:90,t:"Edge tier",l:["CDN, WAF, API gateway","Elastic IPs (static)"],c:BLU},
+  {id:"app",parent:"cloud",x:250,y:180,w:250,h:120,t:"App tier (EKS, autoscaled)",l:["auth, portfolio, notify","analytics, back office","reports, notifications"],c:BLU},
+  {id:"data",parent:"cloud",x:250,y:320,w:250,h:130,t:"Data and analytics",l:["audit store (S3, India)","warehouse, logs","isolated backups"],c:BLU},
+  {id:"dc",x:640,y:30,w:300,h:350,t:"Broker DC or colo rack, Mumbai",l:[],c:AMB},
+  {id:"cells",parent:"dc",x:660,y:70,w:260,h:170,t:"Order path: cells x N",l:["gateway + admission x2","core node x2 (active + standby)","exchange gateway x1","journal sync to standby"],c:AMB},
+  {id:"sh",parent:"dc",x:660,y:260,w:260,h:100,t:"Shared order services",l:["budgets, reference data","drop copy, kill switches"],c:AMB},
+  {id:"ex",x:1040,y:100,w:200,h:110,t:"NSE and BSE",l:["cash + F&O","NNF / ETI sessions","leased lines x2"],c:GRY},
+  {id:"dr",x:1000,y:290,w:280,h:200,t:"AWS Hyderabad: DR",l:["pilot light: core x2/cell","exchange gw x1 per cell","journal receiver (async)","scale up on failover"],c:GRN}
+ ],edges:[
+  {p:[[160,115],[248,115]],lab:"HTTPS",lx:195,ly:103},
+  {p:[[500,115],[658,115]],lab:"private link",lx:580,ly:103},
+  {p:[[920,150],[1038,150]],lab:"leased lines",lx:990,ly:138},
+  {p:[[790,382],[790,440],[998,440]],lab:"async journal",lx:894,ly:428},
+  {p:[[1140,288],[1140,212]],lab:"DR lines",lx:1148,ly:254,a:"start"}
+ ]};
+}
+
+/* ================= RENDER ================= */
+function fmt(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+function sz(){return sizing(S.P,S.cap,S.util);}
+function tagFor(o){return '<span class="'+OPTS[o].tag+'">'+OPTS[o].id+'</span>';}
+function renderRec(){
+  var z=sizing(50000,25000,50);
+  var tm=function(o){return TIMES[o].ms[3][0];};
+  $("recMetrics").innerHTML=[
+    ["C · Hybrid","recommended option (with a Phase 0 gate)"],
+    ["A "+z.tot.A.all+" · B "+z.tot.B.all+" · C "+z.tot.C.all,"servers / instances at 50k orders/sec peak (est.), against about 140 in the full-scope plan and 58 at Zerodha"],
+    ["A "+hopTot("A")+" · B "+hopTot("B")+" · C "+hopTot("C")+" ms","in-system p99 order-path budget (est.), in the full-scope plan under 3 ms inside the OMS"],
+    ["M"+tm("A")+" · M"+tm("B")+" · M"+tm("C"),"month DR is hardened (est.), against M19.5 for the full scope"],
+    ["about 14 · 11 · 13","peak team size, conventional model (est.); 4 to 5 / 3 to 4 / 4 to 5 humans in the agent model"]
+  ].map(function(m){return '<div class="metric"><div class="v" style="font-size:18px">'+esc(m[0])+'</div><div class="k">'+vfy(esc(m[1]).replace("(est.)","(est.)"))+'</div></div>';}).join("");
+  $("recBox").innerHTML='<h4>Recommendation: C, hybrid, with a Phase 0 gate that can move the core to B</h4><ol class="small" style="margin:6px 0 0;padding-left:20px">'+
+   "<li><b>The order core on our own gear keeps the cleanest exchange position.</b> Leased lines end on our gateways, so we do not depend on an exchange view about cloud-hosted gateways, which I could not find in writing. Zerodha runs its OMS this way on about 7 servers per silo.</li>"+
+   "<li><b>Put the spiky, stateless things in the cloud.</b> Dhan's CTO describes a hundredfold jump in concurrent customers at the open. Apps, API edge, analytics and back office autoscale there. The core is stateful and cannot autoscale quickly anyway, so it is sized for peak either way.</li>"+
+   "<li><b>Latency is better than full cloud.</b> The journal's sync ack stays inside one DC (budget about 3.4 ms p99 against about 4.7 ms in B, both estimates).</li>"+
+   "<li><b>DR in the cloud is cheaper than a second DC</b>, in a different geography, and it is easy to rehearse by script. Both AWS regions are on MeitY's empanelment list.</li>"+
+   "<li><b>It is reversible.</b> The core is plain Go on VMs or bare metal with no managed-service dependency, so it can move to B or fully on-prem without a rewrite.</li></ol>"+
+   '<p class="small" style="margin:10px 0 0"><b>Why not A:</b> slowest to hardware, highest up-front cash, and the open-time app spike needs idle capacity all day. <b>Why not B first:</b> exchange stance unconfirmed, whole order path inside the cloud framework, about 1.5 ms more in-system latency, and the always-on core is the costliest part of a cloud bill. B is still the fastest path (first go-live about a month earlier, est.) if the evidence below lands.</p>';
+  $("anchors").innerHTML=ANCHORS.map(function(a){return '<div class="card"><h4>'+esc(a.t)+'</h4><ul class="clean small">'+li(a.b)+'</ul><a class="small" href="'+a.u+'" target="_blank" rel="noopener">'+esc(a.ul||"Source")+' ↗</a></div>';}).join("");
+  $("flip").innerHTML=li(FLIP);
+  $("gaps").innerHTML="<b>Could not verify:</b> whether NSE or BSE accept exchange-facing gateways on cloud instances in writing; later SEBI amendments; leased-line lead times; on-prem hardware and colo prices. Details are on the last tab.";
+}
+function renderCore(){
+  diagram("coreSvg",coreSpec());
+  $("lessons").innerHTML='<tr><th style="width:24%">DEXT lesson</th><th>Where it lives in the retail core</th><th style="width:30%">Effect</th></tr>'+LESSONS.map(function(r){return "<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td></tr>";}).join("");
+  $("kept").innerHTML=li(KEPT);$("dropped").innerHTML=li(DROPPED);$("changed").innerHTML=li(CHANGED);
+  $("algoRules").innerHTML='<tr><th style="width:20%">Rule (NSE standards, read)</th><th>What it says</th><th style="width:30%">Enforced in the core by</th></tr>'+ALGO.map(function(r){return "<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td></tr>";}).join("");
+}
+function renderOpt(){
+  diagram("optSvg",optSpec(optIdx));
+  var d=OPTD[OPTS[optIdx].id];
+  function kv(rows){return '<div class="kv">'+rows.map(function(r){return '<div class="k">'+esc(r[0])+'</div><div>'+(Array.isArray(r[1])?ulist(r[1]):vfy(esc(r[1])))+'</div>';}).join("")+'</div>';}
+  $("optDetail").innerHTML='<div class="card"><h4>'+tagFor(optIdx)+' '+esc(OPTS[optIdx].name)+'</h4>'+kv([["What it is",d.sum],["Network and exchange links",d.net],["HA / DR, RTO / RPO",d.dr],["Latency",d.lat]])+'</div>'+
+   '<div class="card"><h4>Security, spikes, lock-in, operations, regulation</h4>'+kv([["Security",d.sec],["Open and expiry spikes",d.spike],["Vendor lock-in",d.lock],["Operational burden",d.ops],["Regulatory fit",d.reg]])+'</div>';
+  $("optPro").innerHTML=li(d.pro);$("optCon").innerHTML=li(d.con);
+  $("cmpTable").innerHTML='<tr><th></th><th>'+tagFor(0)+' On-prem</th><th>'+tagFor(1)+' Cloud</th><th>'+tagFor(2)+' Hybrid</th></tr>'+CMP.map(function(r){return "<tr><td><b>"+esc(r[0])+"</b></td><td>"+vfy(esc(r[1]))+"</td><td>"+vfy(esc(r[2]))+"</td><td>"+vfy(esc(r[3]))+"</td></tr>";}).join("");
+}
+function renderSize(){
+  var z=sz();
+  $("vP").textContent=fmt(S.P)+"/s";$("vC").textContent=fmt(S.cap)+"/s";$("vU").textContent=S.util+"%";
+  $("sP").value=S.P;$("sC").value=S.cap;$("sU").value=S.util;
+  $("sizeMetrics").innerHTML=[[z.cells,"cells (each is a gateway + core + exchange-gateway group)"],[z.app,"app-tier nodes at peak"],[z.tot.A.all,"A on-prem total (est.)"],[z.tot.B.all,"B cloud total (est.)"],[z.tot.C.all,"C hybrid total (est.)"]].map(function(m){return '<div class="metric"><div class="v">'+m[0]+'</div><div class="k">'+vfy(esc(m[1]))+'</div></div>';}).join("");
+  var h='<tr><th>Role</th><th class="num">'+tagFor(0)+' primary / DR</th><th class="num">'+tagFor(1)+' primary / DR</th><th class="num">'+tagFor(2)+' primary / DR</th><th>Basis</th></tr>';
+  z.rows.forEach(function(r){h+="<tr><td><b>"+esc(r.role)+"</b></td><td class=\"num\">"+r.A[0]+" / "+r.A[1]+"</td><td class=\"num\">"+r.B[0]+" / "+r.B[1]+"</td><td class=\"num\">"+r.C[0]+" / "+r.C[1]+"</td><td class=\"small muted\">"+esc(r.note)+"</td></tr>";});
+  h+='<tr class="tot"><td>Total servers / instances (est.)</td><td class="num">'+z.tot.A.pri+" / "+z.tot.A.dr+" = "+z.tot.A.all+'</td><td class="num">'+z.tot.B.pri+" / "+z.tot.B.dr+" = "+z.tot.B.all+'</td><td class="num">'+z.tot.C.pri+" / "+z.tot.C.dr+" = "+z.tot.C.all+'</td><td class="small muted">B and C DR and cloud rows are instances, not servers</td></tr>';
+  h+="<tr><td><b>Network devices on-prem (est.)</b></td><td class=\"num\">"+z.net.A+"</td><td class=\"num\">"+z.net.B+"</td><td class=\"num\">"+z.net.C+"</td><td class=\"small muted\">A: switches, firewalls, routers, load balancers at two sites. B: router racks at two colos. C: DC set plus a DR router rack.</td></tr>";
+  h+="<tr><td><b>Where it runs</b></td><td class=\"small\">primary and DR: own or colo racks</td><td class=\"small\">primary: AWS Mumbai; DR: AWS Hyderabad</td><td class=\"small\">core + shared + lab: DC; app tier, analytics: AWS Mumbai; DR: AWS Hyderabad</td><td></td></tr>";
+  $("sizeTable").innerHTML=h;
+  var max=170,b="";
+  [["A","#f5a524"],["B","#4f8cff"],["C","#b388ff"]].forEach(function(o){var t=z.tot[o[0]];b+='<div class="bar"><span>'+o[0]+' '+esc(OPTS[o[0]==="A"?0:o[0]==="B"?1:2].name)+'</span><div class="track"><i style="width:'+(t.pri/max*100)+'%;background:'+o[1]+'"></i><i style="width:'+(t.dr/max*100)+'%;background:'+o[1]+';opacity:.5"></i><span class="mark" style="left:'+(58/max*100)+'%"></span><span class="mark" style="left:'+(140/max*100)+'%;background:#ff6b81"></span></div><b style="font-family:var(--mono)">'+t.all+'</b></div>';});
+  b+='<div class="small muted">Dark bar: primary. Light bar: DR. White marker: 58 servers (Zerodha, July 2024, OMS across all silos and sites). Red marker: about 140 (our full-scope plan: retail, institutional, prop, HFT; 100k+ orders/sec).</div>';
+  $("sizeBars").innerHTML=b;
+  $("sizeNotes").innerHTML="<ul class=\"clean\"><li>Zerodha's 58 servers over 8 silos is about 7 per silo. A cell here is 5 to 6 servers in the primary site (2 gateways, 2 core, 1 exchange gateway), plus shared services.</li><li>The cell capacity of 25,000 orders/sec and the 50% peak utilisation are assumptions. DEXT says it keeps server utilisation below 30%; a lower target adds cells.</li><li>Cloud counts are instances; an instance is smaller than a bare-metal server, so the totals are not like for like.</li><li>This count is not comparable to a full-scope total, because retail-only has no co-lo racks, institutional gateways or HFT lab.</li></ul>";
+}
+function renderCost(){
+  $("costTable").innerHTML='<tr><th>Driver</th><th>'+tagFor(0)+' On-prem</th><th>'+tagFor(1)+' Cloud</th><th>'+tagFor(2)+' Hybrid</th></tr>'+COSTROWS.map(function(r){return "<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td><td>"+esc(r[3])+"</td></tr>";}).join("");
+  var z=sz(),c=cloudCost(z);
+  function row(o,name){var x=c[o];return "<tr><td><b>"+tagFor(o==="B"?1:2)+" "+name+"</b></td><td class=\"num\">"+x.n+"</td><td class=\"num\">$"+fmt(x.od)+"</td><td class=\"num\">$"+fmt(x.ri)+"</td><td class=\"num\">+$"+fmt(x.metalOd)+" / +$"+fmt(x.metalRi)+"</td><td class=\"num\">$"+fmt(x.dx)+"</td><td class=\"small muted\">"+esc(x.dxTxt)+"</td></tr>";}
+  $("costCalc").innerHTML='<div class="small muted" style="margin-bottom:8px">Using the sizing on the previous tab ('+fmt(S.P)+' orders/sec peak, '+z.cells+' cells). Assumes every cloud instance is a c6i.4xlarge-class (16 vCPU) running all month (730 hours), Linux, Asia Pacific (Mumbai) list price: $'+PRICE.c6i4.od+'/h on demand, $'+PRICE.c6i4.ri1+'/h on a 1-year no-upfront reservation.</div>'+
+   '<div class="tablewrap"><table><tr><th>Option</th><th class="num">Cloud instances</th><th class="num">Compute, on demand / month</th><th class="num">Compute, 1-year reserved / month</th><th class="num">If core nodes were m6i.metal: extra on demand / reserved</th><th class="num">Direct Connect ports / month</th><th>Ports assumed</th></tr>'+row("B","Cloud")+row("C","Hybrid (cloud parts only)")+'<tr><td><b>'+tagFor(0)+' On-prem</b></td><td class="num">0</td><td colspan="5" class="small muted">No public price I could cite for servers, colo racks or leased lines, so not priced here. See the relative levels above.</td></tr></table></div>'+
+   '<div class="callout warn small" style="margin-top:10px"><b>Read this as a floor, not a bill.</b> It excludes storage, data transfer, managed-service fees (Aurora, S3, EKS control plane), support plans, partner or cross-connect charges, the on-prem router racks, exchange leased lines, and licences. m6i.metal is $'+PRICE.metal.od+'/h on demand and $'+PRICE.metal.ri1+'/h reserved (Mumbai); the column shows the extra cost if the core nodes need bare-metal instances for determinism. Direct Connect port-hours are AWS list prices: 1 Gbps $'+PRICE.dx1.toFixed(2)+'/h, 10 Gbps $'+PRICE.dx10.toFixed(2)+'/h. Prices in USD; convert at the current rate.</div>';
+}
+function renderLat(){
+  $("latDefs").innerHTML='<tr><th>Point</th><th>Definition</th><th>Used for</th></tr>'+[
+   ["T0","Request accepted at the edge: TLS finished, bytes read","Start of every interval; client network time before T0 is excluded (DEXT says add 3 to 5 ms for front ends)"],
+   ["T1","Admission passed: all bits in the bitmask set","Admission time = T1 − T0"],
+   ["T2","Journal committed: hot standby has acknowledged","Journal time = T2 − T1"],
+   ["T3","Order written to the exchange session (NIC send timestamp at the exchange gateway)","Order-to-wire = T3 − T0, the headline in-system number"],
+   ["T4","Exchange acknowledgement received at the exchange gateway","Exchange round trip = T4 − T3 (outside our control)"],
+   ["T5","Status written to the client socket","End-to-end ack = T5 − T0"],
+   ["T6","After a fill or cancel: margin and position visible in the client's view","Margin-release latency = T6 − fill time at the gateway. DEXT's users complained here, so we track it as its own number"]
+  ].map(function(r){return "<tr><td><b>"+r[0]+"</b></td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td></tr>";}).join("");
+  $("latLegend").innerHTML=HOPS.map(function(h){return '<span><i style="background:'+h.c+'"></i>'+esc(h.n)+'</span>';}).join("");
+  var scale=5.2,b="";
+  OPTS.forEach(function(o){var tot=hopTot(o.id);b+='<div class="bar" style="grid-template-columns:150px 1fr 90px"><span>'+tagFor(OPTS.indexOf(o))+" "+esc(o.name)+'</span><div class="stk">'+HOPS.map(function(h){return h[o.id]>0?'<span title="'+esc(h.n)+': '+h[o.id]+' ms" style="width:'+(h[o.id]/scale*100)+'%;background:'+h.c+'"></span>':"";}).join("")+'</div><b style="font-family:var(--mono)">'+tot+' ms</b></div>';});
+  $("latBars").innerHTML=b;
+  $("latTable").innerHTML='<tr><th>Hop (p99 design budget, ms)</th><th class="num">'+tagFor(0)+'</th><th class="num">'+tagFor(1)+'</th><th class="num">'+tagFor(2)+'</th></tr>'+HOPS.map(function(h){return "<tr><td><i style=\"display:inline-block;width:10px;height:10px;border-radius:2px;background:"+h.c+";margin-right:8px\"></i>"+esc(h.n)+"</td><td class=\"num\">"+h.A+"</td><td class=\"num\">"+h.B+"</td><td class=\"num\">"+h.C+"</td></tr>";}).join("")+'<tr class="tot"><td>Order-to-wire budget, T0 to T3 (est.)</td><td class="num">'+hopTot("A")+'</td><td class="num">'+hopTot("B")+'</td><td class="num">'+hopTot("C")+'</td></tr><tr><td>Outside our control</td><td colspan="3" class="small muted">Client network, exchange line and matching engine, exchange acknowledgement. Measure and publish, but do not budget.</td></tr>';
+  $("latDext").innerHTML=li([
+   "DEXT reports 40% of orders under 10 ms, 90% under 20 ms and 95% under 25 ms, 'end to end' including validations, execution, position display and margin management (company-reported).",
+   "Its post publishes percentiles only up to p98, and does not say where the clock starts. Our metric is stricter: named timestamps, with p99 and p99.9.",
+   "Our T0 to T3 budget is a different quantity from DEXT's end-to-end figure. A candidate external target to confirm after Phase 0: T0 to T5 at p95 within 25 ms (est.), to be comparable.",
+   "The full-scope plan keeps its retail targets: under 3 ms inside the OMS and under 50 ms at the edge. These budgets fit inside both."
+  ]);
+  $("latWhy").innerHTML=li([
+   "A: one DC, so the journal sync ack is a single-switch hop (budget 0.3 ms) and gateways reach the exchange router directly.",
+   "B: the sync ack crosses availability zones (budget 1.5 ms, a guess to measure) and the order crosses Direct Connect to the on-prem router rack (1.0 ms). Virtualisation adds variance, so p99.9 is the number to watch.",
+   "C: the extra cost is one hop from the cloud edge to the DC (1.5 ms, a guess to measure). The journal and the exchange links stay inside the DC.",
+   "Whichever option, the first target is the shape of the tail (p99.9), not the average."
+  ]);
+}
+function renderTime(){
+  var t=TIMES[OPTS[timeIdx].id],MAX=22,h="",GS="background-size:"+(100/MAX)+"% 100%;";
+  var ax="";for(var m=0;m<=22;m+=2)ax+="<span>M"+m+"</span>";
+  h+='<div class="gax"><div></div><div class="ax">'+ax+'</div></div>';
+  var ROW=[4,22,4,42,22];var msRow='<div class="grow" style="margin-top:6px"><div class="lb"><b>Go-lives</b></div><div class="gtr" style="height:64px;'+GS+'">';
+  t.ms.forEach(function(m,i){var left=m[0]/MAX*100;msRow+='<span class="gdia" style="left:calc('+left+'% - 7px);top:'+(ROW[i]+2)+'px"></span><span class="small" style="position:absolute;white-space:nowrap;font-size:11px;left:calc('+left+'% + 10px);top:'+(ROW[i])+'px">'+esc(m[1])+' · M'+m[0]+'</span>';});
+  msRow+='<span class="gl2" style="left:'+(19.5/MAX*100)+'%"></span></div></div>';
+  h+=msRow;
+  var col={b:"#4f8cff",d:"#34d399",p:"#b388ff",v:""};
+  t.rows.forEach(function(r){h+='<div class="grow"><div class="lb" title="'+esc(r[0].replace("(to verify)",""))+'">'+esc(r[0].replace(" (to verify)",""))+(r[3]==="v"?' <span class="verify">to verify</span>':"")+'</div><div class="gtr" style="'+GS+'"><span class="gb '+(r[3]==="v"?"v":"")+'" style="left:'+(r[1]/MAX*100)+'%;width:'+((r[2]-r[1])/MAX*100)+'%;'+(col[r[3]]?"background:"+col[r[3]]:"")+'" title="M'+r[1]+' to M'+r[2]+'"></span><span class="gl2" style="left:'+(19.5/MAX*100)+'%"></span></div></div>';});
+  $("gantt").innerHTML=h;
+  var gl='<tr><th>Option</th><th class="num">NSE cash</th><th class="num">NSE F&amp;O + API/algo</th><th class="num">BSE</th><th class="num">DR hardened</th><th class="num">Active-active</th><th>Range for DR hardened (est.)</th><th class="num">vs full scope M19.5</th></tr>';
+  OPTS.forEach(function(o,i){var x=TIMES[o.id];gl+="<tr><td>"+tagFor(i)+" "+esc(o.name)+'</td><td class="num">M'+x.ms[0][0]+'</td><td class="num">M'+x.ms[1][0]+'</td><td class="num">M'+x.ms[2][0]+'</td><td class="num">M'+x.ms[3][0]+'</td><td class="num">M'+x.ms[4][0]+"</td><td>"+esc(x.range)+'</td><td class="num">'+(19.5-x.ms[3][0])+" months sooner</td></tr>";});
+  gl+='<tr><td class="muted">Full scope (phased plan)</td><td class="num">M7.5</td><td class="num">M11.5 (+ FIX)</td><td class="num">M19.5</td><td class="num">M19.5</td><td class="num">n/a</td><td>about M21 for Go + C++ or Rust</td><td></td></tr>';
+  $("goLive").innerHTML=gl;
+  $("whyShort").innerHTML=li(WHYSHORT);$("whyNot").innerHTML=li(WHYNOT);
+  $("teamTable").innerHTML='<tr><th>Option</th><th>Conventional team, peak (est.)</th><th>Agent model, humans (est.)</th><th>What differs</th></tr>'+TEAMS.map(function(r){return "<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+esc(r[2])+"</td><td>"+esc(r[3])+"</td></tr>";}).join("")+'<tr><td class="muted">Full scope (reference)</td><td class="muted">6 to 8, growing to 18 to 21</td><td class="muted">3 to 5</td><td class="muted">Includes co-lo, HFT and institutional specialists</td></tr>';
+}
+function renderReg(){
+  var h='<tr><th style="width:17%">Topic</th><th style="width:34%">What it says</th><th>Read?</th><th>'+tagFor(0)+'</th><th>'+tagFor(1)+'</th><th>'+tagFor(2)+'</th></tr>';
+  REG.forEach(function(r){h+="<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+(r[2]==="ok"?'<span class="ok">read</span>':'<span class="verify">to verify</span>')+"</td><td class=\"small\">"+esc(r[3])+"</td><td class=\"small\">"+esc(r[4])+"</td><td class=\"small\">"+esc(r[5])+"</td></tr>";});
+  $("regTable").innerHTML=h;
+}
+var W=PROFILES[0].w.slice();
+function scoreCalc(){var res={A:0,B:0,C:0},sw=0;CRIT.forEach(function(c,i){sw+=W[i];["A","B","C"].forEach(function(o){res[o]+=W[i]*c[1][o];});});["A","B","C"].forEach(function(o){res[o]=sw?Math.round(res[o]/(5*sw)*1000)/10:0;});return res;}
+function heat(v){return ["#ff6b81","#ff9d6b","#f0c64c","#9bd36b","#34d399"][v-1];}
+function renderScore(){
+  var wh="";CRIT.forEach(function(c,i){wh+='<div class="sl"><span>'+esc(c[0])+'</span><input type="range" min="0" max="5" step="1" value="'+W[i]+'" data-i="'+i+'"><b style="font-family:var(--mono)">'+W[i]+'</b></div>';});
+  $("weights").innerHTML=wh;
+  Array.prototype.forEach.call($("weights").querySelectorAll("input"),function(inp){inp.addEventListener("input",function(){W[+inp.getAttribute("data-i")]=+inp.value;renderScoreTable();inp.nextElementSibling.textContent=inp.value;});});
+  renderScoreTable();
+}
+function renderScoreTable(){
+  var res=scoreCalc();
+  var h='<tr><th>Criterion</th><th class="num">Weight</th><th class="num">'+tagFor(0)+'</th><th class="num">'+tagFor(1)+'</th><th class="num">'+tagFor(2)+'</th></tr>';
+  CRIT.forEach(function(c,i){h+="<tr><td>"+esc(c[0])+'</td><td class="num">'+W[i]+"</td>"+["A","B","C"].map(function(o){return '<td class="num" style="color:#0b0f17;background:'+heat(c[1][o])+';font-weight:700;text-align:center">'+c[1][o]+"</td>";}).join("")+"</tr>";});
+  h+='<tr class="tot"><td>Weighted score (0 to 100)</td><td></td><td class="num">'+res.A+'</td><td class="num">'+res.B+'</td><td class="num">'+res.C+"</td></tr>";
+  $("scoreTable").innerHTML=h;
+  var order=["A","B","C"].sort(function(a,b){return res[b]-res[a];});
+  var nm={A:"A, on-prem",B:"B, cloud",C:"C, hybrid"};
+  $("scoreWin").innerHTML='<b class="win">Highest with these weights: '+nm[order[0]]+" ("+res[order[0]]+")</b>, then "+nm[order[1]]+" ("+res[order[1]]+") and "+nm[order[2]]+" ("+res[order[2]]+"). The gap between first and second is "+Math.round((res[order[0]]-res[order[1]])*10)/10+' points: <span class="small muted">small gaps mean the weights decide it, not the evidence. On the five built-in profiles: hybrid leads on Balanced, Cost control (a near tie with cloud) and Latency first; cloud leads on Speed to market; on-prem leads only on Compliance first (hybrid is close behind).</span>';
+}
+function renderSrc(){
+  $("srcList").innerHTML=SOURCES.map(function(s){return '<li>'+esc(s[0])+' <a href="'+s[1]+'" target="_blank" rel="noopener">link ↗</a></li>';}).join("");
+  $("gapList").innerHTML=li(GAPS);
+}
+
+/* ================= WIRING ================= */
+var TABS=["rec","core","opts","size","lat","time","cost","reg","score","src"];
+var timeIdx=2;
+function showTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll("nav button.t"),function(b){b.classList.toggle("active",b.getAttribute("data-tab")===t);});
+  TABS.forEach(function(x){$("tab-"+x).classList.toggle("active",x===t);});
+  if(t==="core")renderCore();
+  if(t==="opts")renderOpt();
+  window.scrollTo(0,0);
+}
+Array.prototype.forEach.call(document.querySelectorAll("nav button.t"),function(b){b.addEventListener("click",function(){showTab(b.getAttribute("data-tab"));});});
+segButtons("optSeg",["A · On-prem","B · Cloud","C · Hybrid"],optIdx,function(i){optIdx=i;renderOpt();});
+segButtons("timeSeg",["A · On-prem","B · Cloud","C · Hybrid"],timeIdx,function(i){timeIdx=i;renderTime();});
+segButtons("presetSeg",PRESETS.map(function(p){return p.n;}),1,function(i){S.P=PRESETS[i].P;renderSize();renderCost();});
+segButtons("profSeg",PROFILES.map(function(p){return p.n;}),0,function(i){W=PROFILES[i].w.slice();renderScore();});
+$("sP").addEventListener("input",function(){S.P=+$("sP").value;renderSize();renderCost();});
+$("sC").addEventListener("input",function(){S.cap=+$("sC").value;renderSize();renderCost();});
+$("sU").addEventListener("input",function(){S.util=+$("sU").value;renderSize();renderCost();});
+renderRec();renderSize();renderLat();renderTime();renderCost();renderReg();renderScore();renderSrc();
+window.__rp={showTab:showTab,setOpt:function(i){optIdx=i;renderOpt();},setTime:function(i){timeIdx=i;renderTime();},sizing:sizing,S:S};
+})();
+</script>
+</body>
+</html>
